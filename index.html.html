@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Trazo — Notas y Anotación PDF</title>
+
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- PDF.js (Renderizado de PDF) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <!-- pdf-lib (Exportación vectorial sin pérdida con anotaciones incrustadas) -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+
+  <style>
+    * {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Evitar gestos de scroll/zoom del navegador únicamente sobre la capa de dibujo */
+    .drawing-canvas {
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* Fusión multiply en las capas de trazos para que el resaltador nunca apague el texto negro del PDF */
+    #strokes-canvas,
+    #active-canvas {
+      mix-blend-mode: multiply;
+    }
+
+    /* Contenedor de página: prohibido comprimir o deformar por Flexbox */
+    .page-stage {
+      flex-shrink: 0;
+      position: relative;
+      background-color: #ffffff;
+      box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.16), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    /* Patrones de papel para hojas A4 en blanco */
+    .paper-plain {
+      background-color: #ffffff;
+      background-image: none;
+    }
+
+    .paper-dots {
+      background-color: #ffffff;
+      background-image: radial-gradient(#cbd5e1 1.15px, transparent 1.15px);
+      background-size: 22px 22px;
+    }
+
+    .paper-lines {
+      background-color: #ffffff;
+      background-image: linear-gradient(to bottom, transparent 27px, #e2e8f0 28px);
+      background-size: 100% 28px;
+    }
+
+    /* Scrollbars discretos */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.18s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 h-screen w-screen overflow-hidden flex flex-col select-none">
+
+  <!-- ===================================================================== -->
+  <!-- NOTIFICACIÓN FLOTANTE (TOAST)                                         -->
+  <!-- ===================================================================== -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] pointer-events-none flex flex-col items-center gap-2"></div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DE CONFIRMACIÓN PERSONALIZADO (SIN confirm())                   -->
+  <!-- ===================================================================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 animate-fade-in border border-slate-100">
+      <h3 id="confirm-title" class="text-base font-semibold text-slate-900 mb-1.5">Eliminar nota</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 mb-5">¿Seguro que querés eliminar esta nota? Esta acción no se puede deshacer.</p>
+      <div class="flex justify-end gap-2.5">
+        <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Cancelar</button>
+        <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 text-white hover:bg-rose-700 shadow-sm transition">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DE RESPALDO Y SINCRONIZACIÓN (.trazo para Drive / OneDrive)     -->
+  <!-- ===================================================================== -->
+  <div id="sync-modal" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 animate-fade-in border border-slate-100">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base font-semibold text-slate-900">Nube y Respaldo</h3>
+            <p class="text-xs text-slate-500">Compatible con Google Drive y OneDrive</p>
+          </div>
+        </div>
+        <button id="sync-close" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-600 leading-relaxed mb-4">
+        Empaquetá todas tus notas, hojas A4, trazos vectoriales y PDFs originales en un único archivo <span class="font-semibold text-slate-800">.trazo</span>. Guardalo en tu carpeta de <strong>Google Drive</strong> o <strong>OneDrive</strong> para abrirlo desde tu tablet, teléfono o computadora.
+      </p>
+
+      <div class="space-y-2.5">
+        <button id="btn-export-backup" class="w-full px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium flex items-center justify-center gap-2 shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          <span>Descargar respaldo (.trazo)</span>
+        </button>
+
+        <label for="backup-upload-input" class="w-full px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 text-sm font-medium flex items-center justify-center gap-2 cursor-pointer transition">
+          <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+          <span>Importar desde Drive / OneDrive (.trazo)</span>
+        </label>
+        <input id="backup-upload-input" type="file" accept=".trazo,.json,application/json" class="hidden" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- INDICADOR DE CARGA GLOBAL (PDF / EXPORTACIÓN)                         -->
+  <!-- ===================================================================== -->
+  <div id="loading-overlay" class="hidden fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-[1px] items-center justify-center">
+    <div class="bg-white px-5 py-3.5 rounded-2xl shadow-xl border border-slate-200 flex items-center gap-3">
+      <div class="w-5 h-5 border-2 border-slate-900 border-t-transparent rounded-full animate-spin"></div>
+      <span id="loading-text" class="text-sm font-medium text-slate-800">Procesando documento...</span>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VISTA 1: PANTALLA PRINCIPAL (SIN CARPETAS NI CUADERNOS)               -->
+  <!-- ===================================================================== -->
+  <div id="home-view" class="flex-1 flex flex-col h-full overflow-hidden">
+    <header class="bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-4 shrink-0">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900">Trazo</h1>
+          <p class="text-xs text-slate-500">Notas sueltas A4 y anotación de PDFs sin complicaciones</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <button id="btn-open-sync" title="Nube y Respaldo (.trazo)" class="px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 active:scale-[0.98] text-slate-700 text-sm font-medium flex items-center gap-2 transition">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z" />
+          </svg>
+          <span class="hidden sm:inline">Nube / Respaldo</span>
+        </button>
+
+        <button id="btn-new-blank" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white text-sm font-medium flex items-center gap-2 shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+          <span>Hoja en blanco</span>
+        </button>
+
+        <label for="pdf-upload-input" class="cursor-pointer px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 active:scale-[0.98] text-slate-800 text-sm font-medium flex items-center gap-2 transition">
+          <svg class="w-4 h-4 text-rose-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+          <span>Subir PDF</span>
+        </label>
+        <input id="pdf-upload-input" type="file" accept="application/pdf,.pdf" class="hidden" />
+      </div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto p-4 sm:p-8">
+      <div class="max-w-5xl mx-auto">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tus notas recientes</h2>
+          <span id="notes-count" class="text-xs text-slate-400">0 notas</span>
+        </div>
+
+        <!-- Estado vacío -->
+        <div id="empty-state" class="hidden flex-col items-center justify-center text-center py-20 px-4 bg-white rounded-3xl border border-dashed border-slate-300">
+          <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mb-4">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+            </svg>
+          </div>
+          <h3 class="text-base font-semibold text-slate-800 mb-1">Todavía no hay notas</h3>
+          <p class="text-sm text-slate-500 max-w-sm">Creá una hoja A4 en blanco o subí un archivo PDF para empezar a escribir y resaltar al instante.</p>
+        </div>
+
+        <!-- Cuadrícula cronológica de notas -->
+        <div id="notes-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VISTA 2: EDITOR DE NOTA / PDF                                         -->
+  <!-- ===================================================================== -->
+  <div id="editor-view" class="hidden flex-1 flex flex-col h-full overflow-hidden">
+    <!-- Barra superior del editor -->
+    <header class="bg-white/95 backdrop-blur-md border-b border-slate-200 px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0 z-20">
+      <!-- Izquierda: Volver y Título editable -->
+      <div class="flex items-center gap-1.5 min-w-0 flex-1 max-w-xs">
+        <button id="btn-back-home" title="Volver a notas" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 transition shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+          </svg>
+        </button>
+        <input id="editor-title-input" type="text" class="w-full bg-transparent text-sm font-semibold text-slate-800 focus:outline-none focus:bg-slate-100 px-2 py-1 rounded-lg truncate" placeholder="Título de la nota" />
+      </div>
+
+      <!-- Centro: Navegación de páginas y + Hoja -->
+      <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0">
+        <button id="btn-prev-page" title="Página anterior" class="p-1.5 rounded-lg text-slate-600 hover:bg-white disabled:opacity-35 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+          </svg>
+        </button>
+        <span id="page-indicator" class="text-xs font-semibold text-slate-700 px-2 min-w-[46px] text-center">1 / 1</span>
+        <button id="btn-next-page" title="Página siguiente" class="p-1.5 rounded-lg text-slate-600 hover:bg-white disabled:opacity-35 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+          </svg>
+        </button>
+        <button id="btn-add-page" title="Agregar hoja A4 en blanco al final" class="ml-0.5 px-2 py-1 rounded-lg bg-white text-slate-800 hover:bg-slate-50 text-xs font-medium shadow-sm transition">
+          + Hoja
+        </button>
+      </div>
+
+      <!-- Controles de Zoom -->
+      <div class="hidden sm:flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0">
+        <button id="btn-zoom-out" title="Alejar" class="p-1.5 rounded-lg text-slate-600 hover:bg-white transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12h-15" />
+          </svg>
+        </button>
+        <button id="btn-zoom-fit" title="Ajustar al ancho" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-700 hover:bg-white transition min-w-[46px] text-center">
+          100%
+        </button>
+        <button id="btn-zoom-in" title="Acercar" class="p-1.5 rounded-lg text-slate-600 hover:bg-white transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Derecha: Orientación A4, Fondo, Solo Lápiz, Deshacer/Rehacer, Exportar PDF -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btn-page-orientation" title="Alternar A4 Vertical / Horizontal" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition hidden items-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 00-3.7-3.7 48.678 48.678 0 00-7.324 0 4.006 4.006 0 00-3.7 3.7c-.017.22-.032.441-.046.662M19.5 12l3-3m-3 3l-3-3m-12 3c0 1.232.046 2.453.138 3.662a4.006 4.006 0 003.7 3.7 48.656 48.656 0 007.324 0 4.006 4.006 0 003.7-3.7c.017-.22.032-.441.046-.662M4.5 12l3 3m-3-3l-3 3" />
+          </svg>
+        </button>
+
+        <button id="btn-paper-pattern" title="Cambiar fondo (Puntos / Rayas / Liso)" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition hidden items-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+          </svg>
+        </button>
+
+        <button id="btn-stylus-only" title="Solo lápiz (rechazo de palma)" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200/70 transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+          </svg>
+          <span class="hidden md:inline">Solo lápiz</span>
+        </button>
+
+        <button id="btn-undo" title="Deshacer" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-35 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
+          </svg>
+        </button>
+
+        <button id="btn-redo" title="Rehacer" class="p-2 rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-35 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l6-6m0 0l-6-6m6 6H9a6 6 0 000 12h3" />
+          </svg>
+        </button>
+
+        <button id="btn-export-pdf" title="Exportar PDF con anotaciones" class="ml-0.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1.5 shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          <span class="hidden sm:inline">Exportar PDF</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Área central scrolleable del documento / hoja -->
+    <div id="canvas-scroll-area" class="flex-1 overflow-auto flex flex-col items-center p-4 sm:p-6 pb-32 relative bg-slate-200/70">
+      <!-- Escenario de página: dimensiones exactas en px asignadas por JS, cero estiramiento -->
+      <div id="page-stage" class="page-stage paper-dots">
+        <!-- Capa 1: Fondo PDF renderizado -->
+        <canvas id="pdf-canvas" class="block pointer-events-none"></canvas>
+        <!-- Capa 2: Trazos guardados -->
+        <canvas id="strokes-canvas" class="absolute top-0 left-0 pointer-events-none"></canvas>
+        <!-- Capa 3: Trazo activo en tiempo real -->
+        <canvas id="active-canvas" class="drawing-canvas absolute top-0 left-0"></canvas>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- BARRA FLOTANTE MINIMALISTA DE HERRAMIENTAS                          -->
+    <!-- =================================================================== -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[96vw]">
+      <div class="bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-2xl rounded-2xl px-2.5 py-2 flex items-center gap-2 overflow-x-auto">
+        <!-- 2 Lápices + 2 Resaltadores + Goma -->
+        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0">
+          <!-- 1. Pluma estilográfica (sensible a presión) -->
+          <button data-tool="fountain" title="Pluma estilográfica (sensible a presión)" class="tool-btn p-2 rounded-lg transition flex items-center gap-1 text-xs font-medium">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z" />
+            </svg>
+            <span class="hidden lg:inline">Pluma</span>
+          </button>
+
+          <!-- 2. Bolígrafo (trazo uniforme) -->
+          <button data-tool="ballpoint" title="Bolígrafo (trazo uniforme)" class="tool-btn p-2 rounded-lg transition flex items-center gap-1 text-xs font-medium">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+            </svg>
+            <span class="hidden lg:inline">Bolígrafo</span>
+          </button>
+
+          <!-- 3. Resaltador libre -->
+          <button data-tool="highlighter-free" title="Resaltador libre" class="tool-btn p-2 rounded-lg transition flex items-center gap-1 text-xs font-medium">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4 2.245 4.5 4.5 0 008.4-2.245c0-.399-.078-.78-.22-1.128zm0 0a15.998 15.998 0 003.388-1.62m-5.043-.025a15.994 15.994 0 011.622-3.395m3.42 3.42a15.995 15.995 0 004.764-4.648l3.876-5.814a1.151 1.151 0 00-1.597-1.597L14.146 6.32a15.996 15.996 0 00-4.649 4.763m3.42 3.42a6.776 6.776 0 00-3.42-3.42" />
+            </svg>
+            <span class="hidden lg:inline">Resalt. libre</span>
+          </button>
+
+          <!-- 4. Resaltador recto inteligente -->
+          <button data-tool="highlighter-straight" title="Resaltador recto inteligente" class="tool-btn p-2 rounded-lg transition flex items-center gap-1 text-xs font-medium">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 4.5h16.5M5.25 7.5h13.5" />
+            </svg>
+            <span class="hidden lg:inline">Resalt. recto</span>
+          </button>
+
+          <!-- 5. Goma de borrar vectorial -->
+          <button data-tool="eraser" title="Goma de borrar trazos" class="tool-btn p-2 rounded-lg transition flex items-center gap-1 text-xs font-medium">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9.75L14.25 12m0 0l2.25 2.25M14.25 12l2.25-2.25M14.25 12L12 14.25m-2.58 4.92l-6.375-6.375a1.125 1.125 0 010-1.59L9.42 4.83c.211-.211.498-.33.796-.33H19.5a2.25 2.25 0 012.25 2.25v10.5a2.25 2.25 0 01-2.25 2.25h-9.284c-.298 0-.585-.119-.796-.33z" />
+            </svg>
+            <span class="hidden lg:inline">Goma</span>
+          </button>
+        </div>
+
+        <div class="w-px h-6 bg-slate-200 shrink-0"></div>
+
+        <!-- 5 Colores directos -->
+        <div id="color-palette" class="flex items-center gap-1.5 shrink-0">
+          <button data-color="#1E293B" title="Negro tinta" class="color-btn w-6 h-6 rounded-full bg-[#1E293B] transition transform hover:scale-110"></button>
+          <button data-color="#2563EB" title="Azul" class="color-btn w-6 h-6 rounded-full bg-[#2563EB] transition transform hover:scale-110"></button>
+          <button data-color="#E11D48" title="Rojo" class="color-btn w-6 h-6 rounded-full bg-[#E11D48] transition transform hover:scale-110"></button>
+          <button data-color="#FACC15" title="Amarillo" class="color-btn w-6 h-6 rounded-full bg-[#FACC15] transition transform hover:scale-110"></button>
+          <button data-color="#10B981" title="Verde" class="color-btn w-6 h-6 rounded-full bg-[#10B981] transition transform hover:scale-110"></button>
+        </div>
+
+        <div class="w-px h-6 bg-slate-200 shrink-0"></div>
+
+        <!-- 3 Grosores -->
+        <div class="flex items-center gap-1 shrink-0">
+          <button data-size="1.6" title="Fino" class="size-btn w-7 h-7 rounded-lg flex items-center justify-center hover:bg-slate-100 transition">
+            <span class="w-1.5 h-1.5 rounded-full bg-slate-800"></span>
+          </button>
+          <button data-size="2.8" title="Medio" class="size-btn w-7 h-7 rounded-lg flex items-center justify-center hover:bg-slate-100 transition">
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-800"></span>
+          </button>
+          <button data-size="4.6" title="Grueso" class="size-btn w-7 h-7 rounded-lg flex items-center justify-center hover:bg-slate-100 transition">
+            <span class="w-3.5 h-3.5 rounded-full bg-slate-800"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA DE LA APLICACIÓN                                               -->
+  <!-- ===================================================================== -->
+  <script>
+    // Configurar worker de PDF.js
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // Dimensiones canónicas A4 en puntos PDF (1 pt = 1/72 pulgadas)
+    const A4_PORTRAIT = { widthPt: 595.28, heightPt: 841.89 };
+    const A4_LANDSCAPE = { widthPt: 841.89, heightPt: 595.28 };
+
+    // =========================================================================
+    // 1. PERSISTENCIA EN INDEXEDDB (Clonando ArrayBuffer con .slice(0))
+    // =========================================================================
+    const DB_NAME = 'TrazoNotesDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'notes';
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function getAllNotes() {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).getAll();
+        req.onsuccess = () => {
+          const list = (req.result || []).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          resolve(list);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveNote(note) {
+      const db = await openDB();
+      // Clonar ArrayBuffer si existe para nunca guardar buffers detached
+      const safeNote = {
+        ...note,
+        pdfData: note.pdfData ? note.pdfData.slice(0) : undefined
+      };
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(safeNote);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function deleteNoteFromDB(id) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    // =========================================================================
+    // 2. UTILIDADES DE INTERFAZ (TOAST, LOADER, MODAL CONFIRMACIÓN)
+    // =========================================================================
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg animate-fade-in';
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => toast.remove(), 220);
+      }, 2400);
+    }
+
+    function setLoading(visible, text = 'Procesando documento...') {
+      const overlay = document.getElementById('loading-overlay');
+      document.getElementById('loading-text').textContent = text;
+      if (visible) {
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      } else {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+    }
+
+    function customConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        const btnOk = document.getElementById('confirm-ok');
+        const btnCancel = document.getElementById('confirm-cancel');
+
+        const cleanup = (result) => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          btnOk.removeEventListener('click', onOk);
+          btnCancel.removeEventListener('click', onCancel);
+          resolve(result);
+        };
+        const onOk = () => cleanup(true);
+        const onCancel = () => cleanup(false);
+
+        btnOk.addEventListener('click', onOk);
+        btnCancel.addEventListener('click', onCancel);
+      });
+    }
+
+    // =========================================================================
+    // 3. ESTADO GLOBAL Y REFERENCIAS DOM
+    // =========================================================================
+    const homeView = document.getElementById('home-view');
+    const editorView = document.getElementById('editor-view');
+    const scrollArea = document.getElementById('canvas-scroll-area');
+    const pageStage = document.getElementById('page-stage');
+    const pdfCanvas = document.getElementById('pdf-canvas');
+    const strokesCanvas = document.getElementById('strokes-canvas');
+    const activeCanvas = document.getElementById('active-canvas');
+
+    const pdfCtx = pdfCanvas.getContext('2d');
+    const strokesCtx = strokesCanvas.getContext('2d');
+    const activeCtx = activeCanvas.getContext('2d');
+
+    const state = {
+      notes: [],
+      currentNote: null,
+      currentPage: 1,
+      pdfDoc: null,
+      renderTask: null,
+
+      // Dimensiones canónicas de la página actual en puntos PDF (fuente única de verdad)
+      pageWidthPt: A4_PORTRAIT.widthPt,
+      pageHeightPt: A4_PORTRAIT.heightPt,
+
+      // Dimensiones CSS actuales en píxeles
+      cssWidth: 595,
+      cssHeight: 842,
+      zoomLevel: 1.0,
+
+      // Herramientas
+      tool: 'fountain', // 'fountain' | 'ballpoint' | 'highlighter-free' | 'highlighter-straight' | 'eraser'
+      color: '#1E293B',
+      baseSize: 2.8, // en puntos canónicos
+      stylusOnly: false,
+
+      // Dibujo
+      isDrawing: false,
+      currentStroke: null,
+      redoStack: [],
+      saveTimeout: null
+    };
+
+    // =========================================================================
+    // 4. PANTALLA PRINCIPAL (LISTA DE NOTAS, NUEVA A4, SUBIR PDF)
+    // =========================================================================
+    async function initApp() {
+      try {
+        state.notes = await getAllNotes();
+        renderNotesList();
+        updateToolbarUI();
+      } catch (err) {
+        console.error('Error iniciando IndexedDB:', err);
+        showToast('Error al cargar tus notas locales');
+      }
+    }
+
+    function renderNotesList() {
+      const grid = document.getElementById('notes-grid');
+      const empty = document.getElementById('empty-state');
+      const count = document.getElementById('notes-count');
+
+      count.textContent = `${state.notes.length} ${state.notes.length === 1 ? 'nota' : 'notas'}`;
+      grid.innerHTML = '';
+
+      if (state.notes.length === 0) {
+        empty.classList.remove('hidden');
+        empty.classList.add('flex');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      empty.classList.remove('flex');
+
+      state.notes.forEach((note) => {
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl border border-slate-200/80 p-4 hover:shadow-md hover:border-slate-300 transition cursor-pointer flex flex-col justify-between gap-3 group';
+
+        const isPdf = note.type === 'pdf';
+        const totalPages = (note.pages || []).length;
+        const totalStrokes = (note.pages || []).reduce((acc, p) => acc + (p.strokes ? p.strokes.length : 0), 0);
+        const dateStr = new Date(note.updatedAt || note.createdAt).toLocaleDateString('es-AR', {
+          day: '2-digit',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl ${isPdf ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-700'} flex items-center justify-center shrink-0">
+                ${isPdf
+                  ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z"/></svg>'
+                  : '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487z"/></svg>'
+                }
+              </div>
+              <div class="min-w-0">
+                <h3 class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(note.title || 'Sin título')}</h3>
+                <p class="text-[11px] text-slate-400">${dateStr}</p>
+              </div>
+            </div>
+            <button class="btn-delete-note p-1.5 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition" title="Eliminar nota">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+              </svg>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+            <span class="px-2 py-0.5 rounded-md bg-slate-100 font-medium">${isPdf ? 'PDF' : 'A4'}</span>
+            <span>${totalPages} ${totalPages === 1 ? 'página' : 'páginas'}</span>
+            <span>•</span>
+            <span>${totalStrokes} ${totalStrokes === 1 ? 'trazo' : 'trazos'}</span>
+          </div>
+        `;
+
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.btn-delete-note')) return;
+          openNoteInEditor(note);
+        });
+
+        card.querySelector('.btn-delete-note').addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const ok = await customConfirm('Eliminar nota', `¿Seguro que querés eliminar "${note.title}"?`);
+          if (ok) {
+            await deleteNoteFromDB(note.id);
+            state.notes = await getAllNotes();
+            renderNotesList();
+            showToast('Nota eliminada');
+          }
+        });
+
+        grid.appendChild(card);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // Crear nueva hoja A4 en blanco
+    document.getElementById('btn-new-blank').addEventListener('click', async () => {
+      const now = new Date();
+      const formattedDate = now.toLocaleDateString('es-AR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const newNote = {
+        id: 'note-' + Date.now(),
+        title: `Nota A4 — ${formattedDate}`,
+        type: 'blank',
+        pattern: 'paper-dots',
+        orientation: 'portrait',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        pages: [{
+          isPdfPage: false,
+          widthPt: A4_PORTRAIT.widthPt,
+          heightPt: A4_PORTRAIT.heightPt,
+          strokes: []
+        }]
+      };
+      await saveNote(newNote);
+      state.notes = await getAllNotes();
+      openNoteInEditor(newNote);
+    });
+
+    // Subir archivo PDF local con clonación segura de ArrayBuffer
+    document.getElementById('pdf-upload-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      setLoading(true, 'Cargando PDF...');
+      try {
+        const rawBuffer = await file.arrayBuffer();
+        const storedBuffer = rawBuffer.slice(0);
+        const workerBytes = new Uint8Array(rawBuffer.slice(0));
+
+        const loadingTask = pdfjsLib.getDocument({
+          data: workerBytes,
+          cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+          cMapPacked: true
+        });
+
+        const pdf = await loadingTask.promise;
+        const pages = [];
+
+        // Leer dimensiones canónicas exactas de cada página del PDF
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const pdfPage = await pdf.getPage(i);
+          const vp1 = pdfPage.getViewport({ scale: 1 });
+          pages.push({
+            isPdfPage: true,
+            pdfPageIndex: i,
+            widthPt: vp1.width,
+            heightPt: vp1.height,
+            strokes: []
+          });
+        }
+
+        await pdf.destroy();
+
+        const newNote = {
+          id: 'pdf-' + Date.now(),
+          title: file.name.replace(/\.pdf$/i, ''),
+          type: 'pdf',
+          pdfData: storedBuffer,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+          pages
+        };
+
+        await saveNote(newNote);
+        state.notes = await getAllNotes();
+        e.target.value = '';
+        await openNoteInEditor(newNote);
+        showToast(`PDF cargado (${pages.length} ${pages.length === 1 ? 'página' : 'páginas'})`);
+      } catch (err) {
+        console.error('Error al cargar PDF:', err);
+        e.target.value = '';
+        if (err && err.name === 'PasswordException') {
+          showToast('El PDF está protegido con contraseña');
+        } else if (err && err.name === 'InvalidPDFException') {
+          showToast('El archivo PDF está dañado o no es válido');
+        } else {
+          showToast('No se pudo abrir el PDF');
+        }
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // =========================================================================
+    // 5. EDITOR: APERTURA, ESCALADO UNIFORME ESTRICTO Y RENDERIZADO HiDPI
+    // =========================================================================
+    async function openNoteInEditor(note) {
+      if (state.renderTask) {
+        try { state.renderTask.cancel(); } catch (_) {}
+        state.renderTask = null;
+      }
+      if (state.pdfDoc) {
+        try { await state.pdfDoc.destroy(); } catch (_) {}
+        state.pdfDoc = null;
+      }
+
+      state.currentNote = note;
+      state.currentPage = 1;
+      state.zoomLevel = 1.0;
+      state.redoStack = [];
+
+      document.getElementById('editor-title-input').value = note.title || '';
+      homeView.classList.add('hidden');
+      editorView.classList.remove('hidden');
+
+      const patternBtn = document.getElementById('btn-paper-pattern');
+      const orientationBtn = document.getElementById('btn-page-orientation');
+
+      if (note.type === 'pdf' && note.pdfData) {
+        patternBtn.classList.add('hidden');
+        patternBtn.classList.remove('flex');
+        orientationBtn.classList.add('hidden');
+        orientationBtn.classList.remove('flex');
+
+        setLoading(true, 'Abriendo PDF...');
+        try {
+          const clonedBytes = new Uint8Array(note.pdfData.slice(0));
+          const loadingTask = pdfjsLib.getDocument({
+            data: clonedBytes,
+            cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+            cMapPacked: true
+          });
+          state.pdfDoc = await loadingTask.promise;
+        } catch (err) {
+          console.error('Error abriendo PDF guardado:', err);
+          showToast('Error al renderizar el PDF');
+        } finally {
+          setLoading(false);
+        }
+      } else {
+        patternBtn.classList.remove('hidden');
+        patternBtn.classList.add('flex');
+        orientationBtn.classList.remove('hidden');
+        orientationBtn.classList.add('flex');
+      }
+
+      updateZoomLabel();
+      await renderCurrentPage();
+      scrollArea.scrollTop = 0;
+      scrollArea.scrollLeft = 0;
+    }
+
+    function updateZoomLabel() {
+      const btn = document.getElementById('btn-zoom-fit');
+      if (btn) btn.textContent = `${Math.round(state.zoomLevel * 100)}%`;
+    }
+
+    /**
+     * Renderiza la página actual con:
+     * 1. Fuente única de verdad en puntos PDF (pageWidthPt, pageHeightPt)
+     * 2. Escalado uniforme estricto (cssScale = fitScale * zoomLevel)
+     * 3. Dimensiones CSS explícitas en px en .page-stage y todos los <canvas>
+     * 4. Resolución interna exacta con devicePixelRatio (HiDPI)
+     */
+    async function renderCurrentPage() {
+      const note = state.currentNote;
+      if (!note) return;
+
+      const pageIndex = state.currentPage - 1;
+      const pageData = note.pages[pageIndex];
+
+      // Actualizar controles de paginación
+      document.getElementById('page-indicator').textContent = `${state.currentPage} / ${note.pages.length}`;
+      document.getElementById('btn-prev-page').disabled = state.currentPage <= 1;
+      document.getElementById('btn-next-page').disabled = state.currentPage >= note.pages.length;
+
+      // Cancelar renderizado previo de PDF.js si existe
+      if (state.renderTask) {
+        try { state.renderTask.cancel(); } catch (_) {}
+        state.renderTask = null;
+      }
+
+      let pdfPage = null;
+
+      // 1. Determinar dimensiones canónicas exactas en puntos PDF
+      if (state.pdfDoc && pageData.isPdfPage) {
+        pdfPage = await state.pdfDoc.getPage(pageData.pdfPageIndex);
+        const vp1 = pdfPage.getViewport({ scale: 1 });
+        pageData.widthPt = vp1.width;
+        pageData.heightPt = vp1.height;
+        state.pageWidthPt = vp1.width;
+        state.pageHeightPt = vp1.height;
+
+        pageStage.classList.remove('paper-dots', 'paper-lines', 'paper-plain');
+        pageStage.style.backgroundColor = '#ffffff';
+      } else {
+        const isLandscape = note.orientation === 'landscape';
+        const dims = isLandscape ? A4_LANDSCAPE : A4_PORTRAIT;
+        pageData.widthPt = dims.widthPt;
+        pageData.heightPt = dims.heightPt;
+        state.pageWidthPt = dims.widthPt;
+        state.pageHeightPt = dims.heightPt;
+
+        const pattern = note.pattern || 'paper-dots';
+        pageStage.classList.remove('paper-dots', 'paper-lines', 'paper-plain');
+        pageStage.classList.add(pattern);
+      }
+
+      // 2. Escalado uniforme estricto (Cero estiramiento en X o Y)
+      const containerWidth = scrollArea.clientWidth || window.innerWidth;
+      const fitScale = Math.max(0.25, Math.min((containerWidth - 48) / state.pageWidthPt, 1.5));
+      const cssScale = fitScale * state.zoomLevel;
+
+      const cssWidth = Math.round(state.pageWidthPt * cssScale);
+      const cssHeight = Math.round(state.pageHeightPt * cssScale);
+      state.cssWidth = cssWidth;
+      state.cssHeight = cssHeight;
+
+      // 3. Aplicar dimensiones CSS explícitas en px al escenario y a todos los <canvas>
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const backingWidth = Math.round(cssWidth * dpr);
+      const backingHeight = Math.round(cssHeight * dpr);
+
+      pageStage.style.width = `${cssWidth}px`;
+      pageStage.style.height = `${cssHeight}px`;
+
+      [pdfCanvas, strokesCanvas, activeCanvas].forEach((canvas) => {
+        canvas.style.width = `${cssWidth}px`;
+        canvas.style.height = `${cssHeight}px`;
+        canvas.width = backingWidth;
+        canvas.height = backingHeight;
+      });
+
+      // 4. Renderizar PDF.js con escala exacta al backing store
+      if (pdfPage) {
+        const renderViewport = pdfPage.getViewport({ scale: pdfCanvas.width / state.pageWidthPt });
+        const task = pdfPage.render({
+          canvasContext: pdfCtx,
+          viewport: renderViewport
+        });
+        state.renderTask = task;
+        try {
+          await task.promise;
+        } catch (err) {
+          if (err && err.name !== 'RenderingCancelledException') {
+            console.error('Error renderizando página PDF:', err);
+          }
+        } finally {
+          if (state.renderTask === task) state.renderTask = null;
+        }
+      } else {
+        pdfCtx.clearRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+      }
+
+      // 5. Redibujar trazos vectoriales en coordenadas canónicas
+      redrawAllStrokes();
+      updateUndoRedoButtons();
+    }
+
+    // ResizeObserver con debounce de 120ms en el área de scroll
+    let resizeDebounceTimer = null;
+    const resizeObserver = new ResizeObserver(() => {
+      if (!state.currentNote || editorView.classList.contains('hidden')) return;
+      clearTimeout(resizeDebounceTimer);
+      resizeDebounceTimer = setTimeout(() => {
+        renderCurrentPage();
+      }, 120);
+    });
+    resizeObserver.observe(scrollArea);
+
+    // =========================================================================
+    // 6. MOTOR DE DIBUJO VECTORIAL EN PUNTOS CANÓNICOS
+    // =========================================================================
+    function getCanonicalPoint(e) {
+      const rect = activeCanvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * state.pageWidthPt;
+      const y = ((e.clientY - rect.top) / rect.height) * state.pageHeightPt;
+      const p = (e.pointerType === 'pen' && e.pressure > 0) ? e.pressure : 0.5;
+      return { x, y, p };
+    }
+
+    function applyCanonicalTransform(ctx, canvas) {
+      ctx.setTransform(
+        canvas.width / state.pageWidthPt,
+        0,
+        0,
+        canvas.height / state.pageHeightPt,
+        0,
+        0
+      );
+    }
+
+    function drawStrokeOnContext(ctx, stroke) {
+      const pts = stroke.points;
+      if (!pts || pts.length === 0) return;
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = stroke.color;
+      ctx.fillStyle = stroke.color;
+
+      if (stroke.tool === 'highlighter-free' || stroke.tool === 'highlighter-straight') {
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.globalAlpha = 0.35;
+        ctx.lineCap = 'butt';
+        ctx.lineWidth = stroke.size * 5.2;
+
+        ctx.beginPath();
+        if (stroke.tool === 'highlighter-straight' && pts.length >= 2) {
+          const start = pts[0];
+          const end = pts[pts.length - 1];
+          // Corrección inteligente: si el ángulo es cercano a horizontal, alinear perfectamente
+          const dx = Math.abs(end.x - start.x);
+          const dy = Math.abs(end.y - start.y);
+          const targetY = (dx > 12 && dy < dx * 0.18) ? start.y : end.y;
+          ctx.moveTo(start.x, start.y);
+          ctx.lineTo(end.x, targetY);
+        } else {
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) {
+            ctx.lineTo(pts[i].x, pts[i].y);
+          }
+        }
+        ctx.stroke();
+      } else if (stroke.tool === 'fountain') {
+        // Pluma estilográfica sensible a presión
+        if (pts.length === 1) {
+          const r = Math.max(0.5, stroke.size * (0.45 + pts[0].p * 0.9) * 0.5);
+          ctx.beginPath();
+          ctx.arc(pts[0].x, pts[0].y, r, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          for (let i = 1; i < pts.length; i++) {
+            const p0 = pts[i - 1];
+            const p1 = pts[i];
+            const avgP = (p0.p + p1.p) * 0.5;
+            ctx.lineWidth = Math.max(0.6, stroke.size * (0.45 + avgP * 0.95));
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.stroke();
+          }
+        }
+      } else {
+        // Bolígrafo de trazo uniforme
+        ctx.lineWidth = stroke.size;
+        if (pts.length === 1) {
+          ctx.beginPath();
+          ctx.arc(pts[0].x, pts[0].y, stroke.size * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length - 1; i++) {
+            const midX = (pts[i].x + pts[i + 1].x) * 0.5;
+            const midY = (pts[i].y + pts[i + 1].y) * 0.5;
+            ctx.quadraticCurveTo(pts[i].x, pts[i].y, midX, midY);
+          }
+          const last = pts[pts.length - 1];
+          ctx.lineTo(last.x, last.y);
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function redrawAllStrokes() {
+      strokesCtx.setTransform(1, 0, 0, 1, 0, 0);
+      strokesCtx.clearRect(0, 0, strokesCanvas.width, strokesCanvas.height);
+
+      if (!state.currentNote) return;
+      const pageData = state.currentNote.pages[state.currentPage - 1];
+      if (!pageData || !pageData.strokes) return;
+
+      applyCanonicalTransform(strokesCtx, strokesCanvas);
+      for (const stroke of pageData.strokes) {
+        drawStrokeOnContext(strokesCtx, stroke);
+      }
+    }
+
+    function eraseStrokesAt(pt) {
+      const pageData = state.currentNote.pages[state.currentPage - 1];
+      if (!pageData || !pageData.strokes || pageData.strokes.length === 0) return;
+
+      const eraserRadiusPt = 14;
+      const initialCount = pageData.strokes.length;
+
+      pageData.strokes = pageData.strokes.filter((stroke) => {
+        const hitRadius = eraserRadiusPt + (stroke.tool.startsWith('highlighter') ? stroke.size * 2.5 : stroke.size);
+        for (const p of stroke.points) {
+          const dist = Math.hypot(p.x - pt.x, p.y - pt.y);
+          if (dist <= hitRadius) return false;
+        }
+        return true;
+      });
+
+      if (pageData.strokes.length !== initialCount) {
+        redrawAllStrokes();
+        scheduleAutoSave();
+        updateUndoRedoButtons();
+      }
+    }
+
+    // Eventos de puntero sobre activeCanvas
+    activeCanvas.addEventListener('pointerdown', (e) => {
+      if (!state.currentNote) return;
+      if (state.stylusOnly && e.pointerType !== 'pen') return;
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+      activeCanvas.setPointerCapture(e.pointerId);
+      const pt = getCanonicalPoint(e);
+
+      if (state.tool === 'eraser') {
+        state.isDrawing = true;
+        eraseStrokesAt(pt);
+        return;
+      }
+
+      state.isDrawing = true;
+      state.redoStack = [];
+      state.currentStroke = {
+        tool: state.tool,
+        color: state.color,
+        size: state.baseSize,
+        points: [pt]
+      };
+
+      activeCtx.setTransform(1, 0, 0, 1, 0, 0);
+      activeCtx.clearRect(0, 0, activeCanvas.width, activeCanvas.height);
+      applyCanonicalTransform(activeCtx, activeCanvas);
+      drawStrokeOnContext(activeCtx, state.currentStroke);
+    });
+
+    activeCanvas.addEventListener('pointermove', (e) => {
+      if (!state.isDrawing) return;
+      if (state.stylusOnly && e.pointerType !== 'pen') return;
+
+      const pt = getCanonicalPoint(e);
+
+      if (state.tool === 'eraser') {
+        eraseStrokesAt(pt);
+        return;
+      }
+
+      if (!state.currentStroke) return;
+      const pts = state.currentStroke.points;
+      const last = pts[pts.length - 1];
+
+      // Filtrar micro-movimientos redundantes en puntos canónicos
+      if (Math.hypot(pt.x - last.x, pt.y - last.y) < 0.4) return;
+
+      if (state.tool === 'highlighter-straight') {
+        if (pts.length === 1) pts.push(pt);
+        else pts[1] = pt;
+      } else {
+        pts.push(pt);
+      }
+
+      activeCtx.setTransform(1, 0, 0, 1, 0, 0);
+      activeCtx.clearRect(0, 0, activeCanvas.width, activeCanvas.height);
+      applyCanonicalTransform(activeCtx, activeCanvas);
+      drawStrokeOnContext(activeCtx, state.currentStroke);
+    });
+
+    function finishStroke() {
+      if (!state.isDrawing) return;
+      state.isDrawing = false;
+
+      if (state.currentStroke) {
+        const pageData = state.currentNote.pages[state.currentPage - 1];
+        pageData.strokes.push(state.currentStroke);
+        state.currentStroke = null;
+
+        activeCtx.setTransform(1, 0, 0, 1, 0, 0);
+        activeCtx.clearRect(0, 0, activeCanvas.width, activeCanvas.height);
+
+        redrawAllStrokes();
+        updateUndoRedoButtons();
+        scheduleAutoSave();
+      }
+    }
+
+    activeCanvas.addEventListener('pointerup', finishStroke);
+    activeCanvas.addEventListener('pointercancel', finishStroke);
+
+    // =========================================================================
+    // 7. CONTROLES DEL EDITOR (HERRAMIENTAS, PÁGINAS, ZOOM, AUTO-GUARDADO)
+    // =========================================================================
+    function scheduleAutoSave() {
+      if (!state.currentNote) return;
+      state.currentNote.updatedAt = Date.now();
+      clearTimeout(state.saveTimeout);
+      state.saveTimeout = setTimeout(async () => {
+        if (state.currentNote) {
+          await saveNote(state.currentNote);
+        }
+      }, 350);
+    }
+
+    function updateToolbarUI() {
+      document.querySelectorAll('.tool-btn').forEach((btn) => {
+        const active = btn.dataset.tool === state.tool;
+        btn.classList.toggle('bg-white', active);
+        btn.classList.toggle('text-slate-900', active);
+        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('text-slate-500', !active);
+      });
+
+      document.querySelectorAll('.color-btn').forEach((btn) => {
+        const active = btn.dataset.color === state.color;
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-offset-2', active);
+        btn.classList.toggle('ring-slate-900', active);
+      });
+
+      document.querySelectorAll('.size-btn').forEach((btn) => {
+        const active = parseFloat(btn.dataset.size) === state.baseSize;
+        btn.classList.toggle('bg-slate-200', active);
+      });
+    }
+
+    document.querySelectorAll('.tool-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.tool = btn.dataset.tool;
+        // Sugerir amarillo al elegir resaltador si el color actual es negro tinta
+        if (state.tool.startsWith('highlighter') && state.color === '#1E293B') {
+          state.color = '#FACC15';
+        }
+        updateToolbarUI();
+      });
+    });
+
+    document.querySelectorAll('.color-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.color = btn.dataset.color;
+        if (state.tool === 'eraser') state.tool = 'fountain';
+        updateToolbarUI();
+      });
+    });
+
+    document.querySelectorAll('.size-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.baseSize = parseFloat(btn.dataset.size);
+        updateToolbarUI();
+      });
+    });
+
+    // Volver al inicio
+    document.getElementById('btn-back-home').addEventListener('click', async () => {
+      clearTimeout(state.saveTimeout);
+      if (state.currentNote) {
+        await saveNote(state.currentNote);
+      }
+      if (state.renderTask) {
+        try { state.renderTask.cancel(); } catch (_) {}
+        state.renderTask = null;
+      }
+      if (state.pdfDoc) {
+        try { await state.pdfDoc.destroy(); } catch (_) {}
+        state.pdfDoc = null;
+      }
+      state.currentNote = null;
+      state.notes = await getAllNotes();
+      renderNotesList();
+      editorView.classList.add('hidden');
+      homeView.classList.remove('hidden');
+    });
+
+    // Editar título
+    document.getElementById('editor-title-input').addEventListener('input', (e) => {
+      if (!state.currentNote) return;
+      state.currentNote.title = e.target.value;
+      scheduleAutoSave();
+    });
+
+    // Paginación y agregar hoja A4 al final
+    document.getElementById('btn-prev-page').addEventListener('click', () => {
+      if (state.currentPage > 1) {
+        state.currentPage--;
+        state.redoStack = [];
+        renderCurrentPage();
+        scrollArea.scrollTop = 0;
+      }
+    });
+
+    document.getElementById('btn-next-page').addEventListener('click', () => {
+      if (state.currentNote && state.currentPage < state.currentNote.pages.length) {
+        state.currentPage++;
+        state.redoStack = [];
+        renderCurrentPage();
+        scrollArea.scrollTop = 0;
+      }
+    });
+
+    document.getElementById('btn-add-page').addEventListener('click', () => {
+      if (!state.currentNote) return;
+      const isLandscape = state.currentNote.orientation === 'landscape';
+      const dims = isLandscape ? A4_LANDSCAPE : A4_PORTRAIT;
+      state.currentNote.pages.push({
+        isPdfPage: false,
+        widthPt: dims.widthPt,
+        heightPt: dims.heightPt,
+        strokes: []
+      });
+      state.currentPage = state.currentNote.pages.length;
+      state.redoStack = [];
+      renderCurrentPage();
+      scheduleAutoSave();
+      showToast('Hoja A4 agregada');
+    });
+
+    // Zoom
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      state.zoomLevel = Math.min(2.4, +(state.zoomLevel + 0.2).toFixed(2));
+      updateZoomLabel();
+      renderCurrentPage();
+    });
+
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      state.zoomLevel = Math.max(0.5, +(state.zoomLevel - 0.2).toFixed(2));
+      updateZoomLabel();
+      renderCurrentPage();
+    });
+
+    document.getElementById('btn-zoom-fit').addEventListener('click', () => {
+      state.zoomLevel = 1.0;
+      updateZoomLabel();
+      renderCurrentPage();
+    });
+
+    // Patrón de fondo en hojas en blanco
+    document.getElementById('btn-paper-pattern').addEventListener('click', () => {
+      if (!state.currentNote || state.currentNote.type === 'pdf') return;
+      const patterns = ['paper-dots', 'paper-lines', 'paper-plain'];
+      const labels = { 'paper-dots': 'Puntos', 'paper-lines': 'Rayado', 'paper-plain': 'Liso' };
+      const idx = patterns.indexOf(state.currentNote.pattern || 'paper-dots');
+      const next = patterns[(idx + 1) % patterns.length];
+      state.currentNote.pattern = next;
+      renderCurrentPage();
+      scheduleAutoSave();
+      showToast(`Fondo: ${labels[next]}`);
+    });
+
+    // Orientación A4 en hojas en blanco
+    document.getElementById('btn-page-orientation').addEventListener('click', () => {
+      if (!state.currentNote || state.currentNote.type === 'pdf') return;
+      state.currentNote.orientation = state.currentNote.orientation === 'landscape' ? 'portrait' : 'landscape';
+      renderCurrentPage();
+      scheduleAutoSave();
+      showToast(state.currentNote.orientation === 'landscape' ? 'A4 Horizontal' : 'A4 Vertical');
+    });
+
+    // Solo lápiz (Rechazo de palma)
+    document.getElementById('btn-stylus-only').addEventListener('click', () => {
+      state.stylusOnly = !state.stylusOnly;
+      const btn = document.getElementById('btn-stylus-only');
+      btn.classList.toggle('bg-slate-900', state.stylusOnly);
+      btn.classList.toggle('text-white', state.stylusOnly);
+      btn.classList.toggle('bg-slate-100', !state.stylusOnly);
+      btn.classList.toggle('text-slate-600', !state.stylusOnly);
+      showToast(state.stylusOnly ? 'Solo lápiz activado (palma bloqueada)' : 'Entrada táctil y lápiz habilitados');
+    });
+
+    // Deshacer / Rehacer
+    function updateUndoRedoButtons() {
+      const pageData = state.currentNote ? state.currentNote.pages[state.currentPage - 1] : null;
+      document.getElementById('btn-undo').disabled = !pageData || pageData.strokes.length === 0;
+      document.getElementById('btn-redo').disabled = state.redoStack.length === 0;
+    }
+
+    document.getElementById('btn-undo').addEventListener('click', () => {
+      if (!state.currentNote) return;
+      const pageData = state.currentNote.pages[state.currentPage - 1];
+      if (!pageData || pageData.strokes.length === 0) return;
+      state.redoStack.push(pageData.strokes.pop());
+      redrawAllStrokes();
+      updateUndoRedoButtons();
+      scheduleAutoSave();
+    });
+
+    document.getElementById('btn-redo').addEventListener('click', () => {
+      if (!state.currentNote || state.redoStack.length === 0) return;
+      const pageData = state.currentNote.pages[state.currentPage - 1];
+      pageData.strokes.push(state.redoStack.pop());
+      redrawAllStrokes();
+      updateUndoRedoButtons();
+      scheduleAutoSave();
+    });
+
+    // =========================================================================
+    // 8. EXPORTACIÓN FIEL A PDF CON pdf-lib (SIN DISTORSIÓN NI ROTACIÓN ERRÓNEA)
+    // =========================================================================
+    function drawBlankPatternOnCanvas(ctx, widthPt, heightPt, pattern) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, widthPt, heightPt);
+
+      if (pattern === 'paper-dots') {
+        ctx.fillStyle = '#cbd5e1';
+        const step = 18;
+        for (let y = step; y < heightPt; y += step) {
+          for (let x = step; x < widthPt; x += step) {
+            ctx.beginPath();
+            ctx.arc(x, y, 0.9, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else if (pattern === 'paper-lines') {
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 0.75;
+        const step = 22;
+        for (let y = step; y < heightPt; y += step) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(widthPt, y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    document.getElementById('btn-export-pdf').addEventListener('click', async () => {
+      const note = state.currentNote;
+      if (!note) return;
+
+      setLoading(true, 'Exportando PDF con anotaciones...');
+      try {
+        let finalPdf;
+        if (note.type === 'pdf' && note.pdfData) {
+          finalPdf = await PDFLib.PDFDocument.load(note.pdfData.slice(0));
+        } else {
+          finalPdf = await PDFLib.PDFDocument.create();
+        }
+
+        const EXPORT_SCALE = 2; // 2x sobre puntos canónicos exactos
+
+        for (let i = 0; i < note.pages.length; i++) {
+          const pageData = note.pages[i];
+          const isLandscape = note.orientation === 'landscape';
+          const fallbackDims = isLandscape ? A4_LANDSCAPE : A4_PORTRAIT;
+          const pageW = pageData.widthPt || fallbackDims.widthPt;
+          const pageH = pageData.heightPt || fallbackDims.heightPt;
+
+          if (pageData.isPdfPage && note.type === 'pdf') {
+            // Solo incrustar capa PNG si la página tiene trazos
+            if (!pageData.strokes || pageData.strokes.length === 0) continue;
+
+            const targetPage = finalPdf.getPage(pageData.pdfPageIndex - 1);
+            const box = targetPage.getCropBox() || targetPage.getMediaBox();
+            const angle = ((targetPage.getRotation().angle % 360) + 360) % 360;
+
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = Math.round(pageW * EXPORT_SCALE);
+            offCanvas.height = Math.round(pageH * EXPORT_SCALE);
+            const oCtx = offCanvas.getContext('2d');
+            oCtx.setTransform(EXPORT_SCALE, 0, 0, EXPORT_SCALE, 0, 0);
+
+            for (const stroke of pageData.strokes) {
+              drawStrokeOnContext(oCtx, stroke);
+            }
+
+            const pngDataUrl = offCanvas.toDataURL('image/png');
+            const pngImage = await finalPdf.embedPng(pngDataUrl);
+
+            // Alinear 1:1 respetando CropBox/MediaBox y rotación intrínseca de la página
+            let drawOpts;
+            if (angle === 90) {
+              drawOpts = {
+                x: box.x + box.width,
+                y: box.y,
+                width: pageW,
+                height: pageH,
+                rotate: PDFLib.degrees(90)
+              };
+            } else if (angle === 180) {
+              drawOpts = {
+                x: box.x + box.width,
+                y: box.y + box.height,
+                width: pageW,
+                height: pageH,
+                rotate: PDFLib.degrees(180)
+              };
+            } else if (angle === 270) {
+              drawOpts = {
+                x: box.x,
+                y: box.y + box.height,
+                width: pageW,
+                height: pageH,
+                rotate: PDFLib.degrees(270)
+              };
+            } else {
+              drawOpts = {
+                x: box.x,
+                y: box.y,
+                width: box.width,
+                height: box.height,
+                rotate: PDFLib.degrees(0)
+              };
+            }
+
+            targetPage.drawImage(pngImage, drawOpts);
+          } else {
+            // Hoja A4 en blanco (o agregada al final de un PDF)
+            const newPage = finalPdf.addPage([pageW, pageH]);
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = Math.round(pageW * EXPORT_SCALE);
+            offCanvas.height = Math.round(pageH * EXPORT_SCALE);
+            const oCtx = offCanvas.getContext('2d');
+            oCtx.setTransform(EXPORT_SCALE, 0, 0, EXPORT_SCALE, 0, 0);
+
+            drawBlankPatternOnCanvas(oCtx, pageW, pageH, note.pattern || 'paper-dots');
+            for (const stroke of (pageData.strokes || [])) {
+              drawStrokeOnContext(oCtx, stroke);
+            }
+
+            const pngDataUrl = offCanvas.toDataURL('image/png');
+            const pngImage = await finalPdf.embedPng(pngDataUrl);
+            newPage.drawImage(pngImage, { x: 0, y: 0, width: pageW, height: pageH });
+          }
+        }
+
+        const pdfBytes = await finalPdf.save();
+        const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${(note.title || 'nota').replace(/[^\w\s-]/g, '').trim() || 'nota'}-anotado.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast('PDF exportado con todas tus anotaciones');
+      } catch (err) {
+        console.error('Error exportando PDF:', err);
+        showToast('No se pudo exportar el PDF');
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    // =========================================================================
+    // 9. RESPALDO Y SINCRONIZACIÓN (.trazo para Google Drive / OneDrive)
+    // =========================================================================
+    const syncModal = document.getElementById('sync-modal');
+    document.getElementById('btn-open-sync').addEventListener('click', () => {
+      syncModal.classList.remove('hidden');
+      syncModal.classList.add('flex');
+    });
+    document.getElementById('sync-close').addEventListener('click', () => {
+      syncModal.classList.add('hidden');
+      syncModal.classList.remove('flex');
+    });
+
+    function arrayBufferToBase64(buffer) {
+      let binary = '';
+      const bytes = new Uint8Array(buffer);
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+      }
+      return btoa(binary);
+    }
+
+    function base64ToArrayBuffer(base64) {
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes.buffer;
+    }
+
+    document.getElementById('btn-export-backup').addEventListener('click', async () => {
+      try {
+        const allNotes = await getAllNotes();
+        if (!allNotes.length) {
+          showToast('No hay notas para respaldar');
+          return;
+        }
+        const serialized = allNotes.map((n) => ({
+          ...n,
+          pdfBase64: n.pdfData ? arrayBufferToBase64(n.pdfData) : null,
+          pdfData: undefined
+        }));
+        const payload = { app: 'Trazo', version: 2, exportedAt: Date.now(), notes: serialized };
+        const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `respaldo-trazo-${new Date().toISOString().slice(0, 10)}.trazo`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        syncModal.classList.add('hidden');
+        syncModal.classList.remove('flex');
+        showToast(`Respaldo descargado (${allNotes.length} notas)`);
+      } catch (err) {
+        console.error('Error exportando respaldo:', err);
+        showToast('No se pudo crear el respaldo');
+      }
+    });
+
+    document.getElementById('backup-upload-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (!parsed || parsed.app !== 'Trazo' || !Array.isArray(parsed.notes)) {
+          throw new Error('INVALID_BACKUP');
+        }
+        for (const item of parsed.notes) {
+          const restored = {
+            ...item,
+            pdfData: item.pdfBase64 ? base64ToArrayBuffer(item.pdfBase64) : undefined
+          };
+          delete restored.pdfBase64;
+          await saveNote(restored);
+        }
+        state.notes = await getAllNotes();
+        renderNotesList();
+        e.target.value = '';
+        syncModal.classList.add('hidden');
+        syncModal.classList.remove('flex');
+        showToast(`Importadas ${parsed.notes.length} notas correctamente`);
+      } catch (err) {
+        console.error('Error importando respaldo:', err);
+        e.target.value = '';
+        showToast('El archivo seleccionado no es un respaldo válido de Trazo');
+      }
+    });
+
+    // Iniciar aplicación
+    initApp();
+  </script>
+</body>
+</html>
