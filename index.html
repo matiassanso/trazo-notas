@@ -441,7 +441,7 @@
       white-space: nowrap;
     }
 
-    /* Área de desplazamiento */
+    /* Área de desplazamiento continuo de páginas */
     #canvas-scroll-area {
       flex: 1;
       width: 100%;
@@ -452,43 +452,66 @@
         radial-gradient(circle at 50% 0%, rgba(79, 124, 255, 0.08), transparent 55%),
         #090b0f;
       padding: 18px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
       touch-action: pan-x pan-y;
     }
 
-    #page-stage {
+    #pages-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      padding-bottom: 64px;
+      transform-origin: top center;
+    }
+
+    .page-stage {
       position: relative;
       flex-shrink: 0;
       background-color: #ffffff;
       box-shadow: var(--shadow-lg);
       border-radius: 4px;
       overflow: hidden;
-      margin-bottom: 48px;
-      transform-origin: top center;
     }
 
-    #page-stage canvas {
+    .page-stage canvas {
       position: absolute;
       top: 0;
       left: 0;
       display: block;
     }
 
-    #pdf-canvas {
+    .pdf-canvas {
       z-index: 1;
     }
 
-    #strokes-canvas {
+    .strokes-canvas {
       z-index: 2;
       pointer-events: none;
     }
 
-    /* Siempre touch-action: none para que el navegador no robe el trazo del lápiz */
-    #active-canvas {
+    /* Con Solo lápiz OFF, 1 dedo mueve/sube/baja la página */
+    .active-canvas {
       z-index: 3;
+      touch-action: pan-x pan-y;
+    }
+
+    /* Con Solo lápiz ON, bloqueamos el scroll de 1 dedo/palma */
+    #editor-view.palm-strict .active-canvas {
       touch-action: none;
+    }
+
+    .page-label-pill {
+      position: absolute;
+      bottom: 8px;
+      right: 10px;
+      z-index: 4;
+      pointer-events: none;
+      background: rgba(12, 14, 19, 0.65);
+      color: #e5e7eb;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
     }
 
     #toast {
@@ -559,9 +582,12 @@
         font-size: 0.78rem;
       }
       #canvas-scroll-area {
-        padding: 6px 4px 64px;
+        padding: 6px 4px;
       }
-      #page-stage {
+      #pages-container {
+        gap: 12px;
+      }
+      .page-stage {
         border-radius: 2px;
       }
     }
@@ -664,11 +690,7 @@
     </div>
 
     <div id="canvas-scroll-area">
-      <div id="page-stage">
-        <canvas id="pdf-canvas"></canvas>
-        <canvas id="strokes-canvas"></canvas>
-        <canvas id="active-canvas"></canvas>
-      </div>
+      <div id="pages-container"></div>
     </div>
   </section>
 
@@ -703,6 +725,9 @@
       pdfDataUrl: null,
       isDrawing: false,
       activePointerId: null,
+      drawingPageIndex: null,
+      drawingActiveCanvas: null,
+      drawingStrokesCanvas: null,
       currentStroke: null,
       isSyncing: false,
       renderGeneration: 0,
@@ -710,7 +735,8 @@
       pinchStartDist: 0,
       pinchStartZoom: 1,
       pinchLastMidX: 0,
-      pinchLastMidY: 0
+      pinchLastMidY: 0,
+      pageDomList: []
     };
 
     const libCache = {
@@ -731,10 +757,7 @@
     const btnZoomReset = document.getElementById('btn-zoom-reset');
     const pageIndicator = document.getElementById('page-indicator');
     const scrollArea = document.getElementById('canvas-scroll-area');
-    const pageStage = document.getElementById('page-stage');
-    const pdfCanvas = document.getElementById('pdf-canvas');
-    const strokesCanvas = document.getElementById('strokes-canvas');
-    const activeCanvas = document.getElementById('active-canvas');
+    const pagesContainer = document.getElementById('pages-container');
     const toastEl = document.getElementById('toast');
 
     let toastTimer = null;
@@ -1093,7 +1116,6 @@
       return bytes;
     }
 
-    // Extrae los trazos editables y el PDF base limpio si el archivo fue guardado por Trazo
     async function extractTrazoDataFromPdf(pdf) {
       try {
         const attachments = await pdf.getAttachments();
@@ -1120,7 +1142,6 @@
           originalPdfDataUrl
         };
       } catch (err) {
-        console.warn('Sin datos editables incrustados en este PDF:', err);
         return null;
       }
     }
@@ -1222,7 +1243,8 @@
         }
       }
 
-      await renderCurrentPage();
+      scrollArea.scrollTop = 0;
+      await renderAllPages();
     }
 
     function getPageLogicalSize(pageData) {
@@ -1278,68 +1300,194 @@
       ctx.restore();
     }
 
-    async function renderCurrentPage() {
+    function updatePageIndicatorUI() {
+      const note = getCurrentNote();
+      if (!note) return;
+      const idx = Math.max(0, Math.min(state.currentPageIndex, note.pages.length - 1));
+      state.currentPageIndex = idx;
+      const pageData = note.pages[idx];
+      btnToggleOrientation.textContent =
+        pageData.orientation === 'landscape' ? 'A4 Horizontal' : 'A4 Vertical';
+      pageIndicator.textContent = `Pág. ${idx + 1} / ${note.pages.length}`;
+    }
+
+    function attachCanvasDrawingEvents(activeCvs, strokesCvs, pageIndex) {
+      activeCvs.addEventListener('pointerdown', (e) => {
+        // El dedo (touch) NUNCA dibuja; solo lápiz óptico (pen) o mouse en PC
+        if (e.pointerType === 'touch') return;
+        if (state.palmOnly && e.pointerType !== 'pen') return;
+        if (state.isPinching || state.isDrawing) return;
+
+        e.preventDefault();
+        state.isDrawing = true;
+        state.activePointerId = e.pointerId;
+        state.drawingPageIndex = pageIndex;
+        state.drawingActiveCanvas = activeCvs;
+        state.drawingStrokesCanvas = strokesCvs;
+        state.currentPageIndex = pageIndex;
+        updatePageIndicatorUI();
+
+        try {
+          activeCvs.setPointerCapture(e.pointerId);
+        } catch (_) {}
+
+        const pt = getNormalizedPoint(e, activeCvs);
+        if (state.tool === 'eraser') {
+          eraseAtPoint(pt, pageIndex, strokesCvs);
+          return;
+        }
+
+        state.currentStroke = {
+          tool: state.tool,
+          color: state.color,
+          sizeMult: getSizeMultiplier(),
+          points: [pt]
+        };
+      });
+
+      activeCvs.addEventListener('pointermove', (e) => {
+        if (
+          !state.isDrawing ||
+          state.isPinching ||
+          e.pointerId !== state.activePointerId ||
+          state.drawingPageIndex !== pageIndex
+        ) return;
+        if (e.pointerType === 'touch') return;
+
+        e.preventDefault();
+        const pt = getNormalizedPoint(e, activeCvs);
+        if (state.tool === 'eraser') {
+          eraseAtPoint(pt, pageIndex, strokesCvs);
+          return;
+        }
+
+        if (!state.currentStroke) return;
+        state.currentStroke.points.push(pt);
+
+        clearCanvas(activeCvs);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const ctx = activeCvs.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawSingleStroke(ctx, state.currentStroke, activeCvs.clientWidth, activeCvs.clientHeight);
+      });
+
+      const onEnd = (e) => finishStroke(e, pageIndex);
+      activeCvs.addEventListener('pointerup', onEnd);
+      activeCvs.addEventListener('pointercancel', onEnd);
+    }
+
+    async function renderAllPages() {
       const note = getCurrentNote();
       if (!note) return;
 
       const gen = ++state.renderGeneration;
-
-      if (state.currentPageIndex < 0) state.currentPageIndex = 0;
-      if (state.currentPageIndex >= note.pages.length) {
-        state.currentPageIndex = note.pages.length - 1;
-      }
-
-      const pageData = note.pages[state.currentPageIndex];
-      const logicalSize = getPageLogicalSize(pageData);
-      const ratio = logicalSize.height / logicalSize.width;
+      pagesContainer.style.transform = '';
+      pagesContainer.innerHTML = '';
+      state.pageDomList = [];
 
       const isMobile = window.innerWidth <= 768;
       const horizontalMargin = isMobile ? 8 : 48;
       const availableWidth = Math.max(280, scrollArea.clientWidth - horizontalMargin);
       const baseWidth = Math.min(availableWidth, 860);
-      const cssWidth = Math.round(baseWidth * state.zoom);
-      const cssHeight = Math.round(cssWidth * ratio);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-      pageStage.style.transform = '';
-      pageStage.style.width = `${cssWidth}px`;
-      pageStage.style.height = `${cssHeight}px`;
-
-      [pdfCanvas, strokesCanvas, activeCanvas].forEach((cvs) => {
-        cvs.style.width = `${cssWidth}px`;
-        cvs.style.height = `${cssHeight}px`;
-        cvs.width = Math.round(cssWidth * dpr);
-        cvs.height = Math.round(cssHeight * dpr);
-      });
-
-      const pdfCtx = pdfCanvas.getContext('2d');
-      pdfCtx.setTransform(1, 0, 0, 1, 0, 0);
-      pdfCtx.clearRect(0, 0, pdfCanvas.width, pdfCanvas.height);
-      pdfCtx.fillStyle = '#ffffff';
-      pdfCtx.fillRect(0, 0, pdfCanvas.width, pdfCanvas.height);
-
-      if (state.pdfDoc && state.currentPageIndex + 1 <= state.pdfDoc.numPages) {
-        const pdfPage = await state.pdfDoc.getPage(state.currentPageIndex + 1);
+      for (let i = 0; i < note.pages.length; i++) {
         if (gen !== state.renderGeneration) return;
-        const unscaledViewport = pdfPage.getViewport({ scale: 1 });
-        const scale = pdfCanvas.width / unscaledViewport.width;
-        const viewport = pdfPage.getViewport({ scale });
-        await pdfPage.render({ canvasContext: pdfCtx, viewport }).promise;
-        if (gen !== state.renderGeneration) return;
-      } else {
-        pdfCtx.save();
-        pdfCtx.scale(dpr, dpr);
-        drawPaperTemplate(pdfCtx, note.paperTemplate || 'blank', cssWidth, cssHeight);
-        pdfCtx.restore();
+
+        const pageData = note.pages[i];
+        const logicalSize = getPageLogicalSize(pageData);
+        const ratio = logicalSize.height / logicalSize.width;
+        const cssWidth = Math.round(baseWidth * state.zoom);
+        const cssHeight = Math.round(cssWidth * ratio);
+
+        const stage = document.createElement('div');
+        stage.className = 'page-stage';
+        stage.dataset.pageIndex = String(i);
+        stage.style.width = `${cssWidth}px`;
+        stage.style.height = `${cssHeight}px`;
+
+        const pdfCvs = document.createElement('canvas');
+        pdfCvs.className = 'pdf-canvas';
+        const strokesCvs = document.createElement('canvas');
+        strokesCvs.className = 'strokes-canvas';
+        const activeCvs = document.createElement('canvas');
+        activeCvs.className = 'active-canvas';
+
+        [pdfCvs, strokesCvs, activeCvs].forEach((cvs) => {
+          cvs.style.width = `${cssWidth}px`;
+          cvs.style.height = `${cssHeight}px`;
+          cvs.width = Math.round(cssWidth * dpr);
+          cvs.height = Math.round(cssHeight * dpr);
+        });
+
+        const label = document.createElement('span');
+        label.className = 'page-label-pill';
+        label.textContent = `${i + 1} / ${note.pages.length}`;
+
+        stage.appendChild(pdfCvs);
+        stage.appendChild(strokesCvs);
+        stage.appendChild(activeCvs);
+        stage.appendChild(label);
+        pagesContainer.appendChild(stage);
+
+        attachCanvasDrawingEvents(activeCvs, strokesCvs, i);
+        state.pageDomList.push({ stage, pdfCvs, strokesCvs, activeCvs });
+
+        const pdfCtx = pdfCvs.getContext('2d');
+        pdfCtx.setTransform(1, 0, 0, 1, 0, 0);
+        pdfCtx.fillStyle = '#ffffff';
+        pdfCtx.fillRect(0, 0, pdfCvs.width, pdfCvs.height);
+
+        if (state.pdfDoc && i + 1 <= state.pdfDoc.numPages) {
+          const pdfPage = await state.pdfDoc.getPage(i + 1);
+          if (gen !== state.renderGeneration) return;
+          const unscaledViewport = pdfPage.getViewport({ scale: 1 });
+          const scale = pdfCvs.width / unscaledViewport.width;
+          const viewport = pdfPage.getViewport({ scale });
+          await pdfPage.render({ canvasContext: pdfCtx, viewport }).promise;
+          if (gen !== state.renderGeneration) return;
+        } else {
+          pdfCtx.save();
+          pdfCtx.scale(dpr, dpr);
+          drawPaperTemplate(pdfCtx, note.paperTemplate || 'blank', cssWidth, cssHeight);
+          pdfCtx.restore();
+        }
+
+        redrawStrokesCanvas(strokesCvs, pageData, cssWidth, cssHeight, dpr);
       }
 
-      btnToggleOrientation.textContent =
-        pageData.orientation === 'landscape' ? 'A4 Horizontal' : 'A4 Vertical';
-      pageIndicator.textContent = `Pág. ${state.currentPageIndex + 1} / ${note.pages.length}`;
-
-      redrawStrokesCanvas(pageData, cssWidth, cssHeight, dpr);
-      clearActiveCanvas();
+      updatePageIndicatorUI();
     }
+
+    function scrollToPage(index) {
+      const dom = state.pageDomList[index];
+      if (!dom) return;
+      state.currentPageIndex = index;
+      updatePageIndicatorUI();
+      dom.stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    scrollArea.addEventListener('scroll', () => {
+      if (!state.pageDomList.length) return;
+      const areaRect = scrollArea.getBoundingClientRect();
+      const centerY = areaRect.top + areaRect.height * 0.35;
+      let closestIdx = state.currentPageIndex;
+      let minDist = Infinity;
+
+      state.pageDomList.forEach((item, idx) => {
+        const r = item.stage.getBoundingClientRect();
+        const dist = Math.abs((r.top + r.bottom) / 2 - centerY);
+        if (dist < minDist) {
+          minDist = dist;
+          closestIdx = idx;
+        }
+      });
+
+      if (closestIdx !== state.currentPageIndex) {
+        state.currentPageIndex = closestIdx;
+        updatePageIndicatorUI();
+      }
+    }, { passive: true });
 
     function getSizeMultiplier() {
       if (state.sizePreset === 'thin') return 0.72;
@@ -1415,8 +1563,8 @@
       ctx.restore();
     }
 
-    function redrawStrokesCanvas(pageData, cssWidth, cssHeight, dpr) {
-      const ctx = strokesCanvas.getContext('2d');
+    function redrawStrokesCanvas(strokesCvs, pageData, cssWidth, cssHeight, dpr) {
+      const ctx = strokesCvs.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, cssWidth, cssHeight);
 
@@ -1425,15 +1573,16 @@
       });
     }
 
-    function clearActiveCanvas() {
+    function clearCanvas(cvs) {
+      if (!cvs) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const ctx = activeCanvas.getContext('2d');
+      const ctx = cvs.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, activeCanvas.clientWidth, activeCanvas.clientHeight);
+      ctx.clearRect(0, 0, cvs.clientWidth, cvs.clientHeight);
     }
 
-    function getNormalizedPoint(e) {
-      const rect = activeCanvas.getBoundingClientRect();
+    function getNormalizedPoint(e, targetCanvas) {
+      const rect = targetCanvas.getBoundingClientRect();
       const x = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
       const y = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
       const pressure = e.pointerType === 'pen' ? e.pressure || 0.5 : 0.5;
@@ -1480,10 +1629,12 @@
       return false;
     }
 
-    function eraseAtPoint(normPt) {
+    function eraseAtPoint(normPt, pageIndex, strokesCvs) {
       const note = getCurrentNote();
       if (!note) return;
-      const pageData = note.pages[state.currentPageIndex];
+      const pageData = note.pages[pageIndex];
+      if (!pageData) return;
+
       const threshold = 0.022;
       const before = pageData.strokes.length;
 
@@ -1492,26 +1643,66 @@
       if (pageData.strokes.length !== before) {
         markNoteLocallyModified(note);
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        redrawStrokesCanvas(pageData, strokesCanvas.clientWidth, strokesCanvas.clientHeight, dpr);
+        redrawStrokesCanvas(strokesCvs, pageData, strokesCvs.clientWidth, strokesCvs.clientHeight, dpr);
       }
     }
 
     function cancelActiveStroke() {
       if (!state.isDrawing) return;
       state.isDrawing = false;
-      if (state.activePointerId !== null) {
+      if (state.drawingActiveCanvas && state.activePointerId !== null) {
         try {
-          if (activeCanvas.hasPointerCapture(state.activePointerId)) {
-            activeCanvas.releasePointerCapture(state.activePointerId);
+          if (state.drawingActiveCanvas.hasPointerCapture(state.activePointerId)) {
+            state.drawingActiveCanvas.releasePointerCapture(state.activePointerId);
           }
         } catch (_) {}
       }
+      clearCanvas(state.drawingActiveCanvas);
       state.activePointerId = null;
+      state.drawingPageIndex = null;
+      state.drawingActiveCanvas = null;
+      state.drawingStrokesCanvas = null;
       state.currentStroke = null;
-      clearActiveCanvas();
     }
 
-    // --- GESTOS DE 2 DEDOS (ZOOM + DESPLAZAMIENTO) ---
+    function finishStroke(e, pageIndex) {
+      if (!state.isDrawing || state.drawingPageIndex !== pageIndex) return;
+      if (e && e.pointerId !== undefined && e.pointerId !== state.activePointerId) return;
+
+      const activeCvs = state.drawingActiveCanvas;
+      const strokesCvs = state.drawingStrokesCanvas;
+      const stroke = state.currentStroke;
+
+      state.isDrawing = false;
+      if (activeCvs && state.activePointerId !== null) {
+        try {
+          if (activeCvs.hasPointerCapture(state.activePointerId)) {
+            activeCvs.releasePointerCapture(state.activePointerId);
+          }
+        } catch (_) {}
+      }
+
+      state.activePointerId = null;
+      state.drawingPageIndex = null;
+      state.drawingActiveCanvas = null;
+      state.drawingStrokesCanvas = null;
+      state.currentStroke = null;
+
+      if (state.tool !== 'eraser' && stroke && stroke.points.length > 0) {
+        const note = getCurrentNote();
+        if (note && note.pages[pageIndex]) {
+          const pageData = note.pages[pageIndex];
+          pageData.strokes.push(stroke);
+          markNoteLocallyModified(note);
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          redrawStrokesCanvas(strokesCvs, pageData, strokesCvs.clientWidth, strokesCvs.clientHeight, dpr);
+        }
+      }
+
+      clearCanvas(activeCvs);
+    }
+
+    // --- GESTOS DE 2 DEDOS (ZOOM + DESPLAZAMIENTO) EN TODA EL ÁREA ---
     function getTouchMetrics(touches) {
       const t0 = touches[0];
       const t1 = touches[1];
@@ -1524,7 +1715,7 @@
       };
     }
 
-    activeCanvas.addEventListener('touchstart', (e) => {
+    scrollArea.addEventListener('touchstart', (e) => {
       if (e.touches.length === 2) {
         e.preventDefault();
         cancelActiveStroke();
@@ -1537,7 +1728,7 @@
       }
     }, { passive: false });
 
-    activeCanvas.addEventListener('touchmove', (e) => {
+    scrollArea.addEventListener('touchmove', (e) => {
       if (state.isPinching && e.touches.length === 2) {
         e.preventDefault();
         const m = getTouchMetrics(e.touches);
@@ -1551,103 +1742,25 @@
         const factor = m.dist / state.pinchStartDist;
         const nextZoom = Math.min(2.5, Math.max(0.6, state.pinchStartZoom * factor));
         const previewScale = nextZoom / state.zoom;
-        pageStage.style.transform = `scale(${previewScale})`;
+        pagesContainer.style.transform = `scale(${previewScale})`;
         btnZoomReset.textContent = `${Math.round(nextZoom * 100)}%`;
       }
     }, { passive: false });
 
-    activeCanvas.addEventListener('touchend', async (e) => {
+    scrollArea.addEventListener('touchend', async (e) => {
       if (state.isPinching && e.touches.length < 2) {
         state.isPinching = false;
-        const match = pageStage.style.transform.match(/scale\(([^)]+)\)/);
+        const match = pagesContainer.style.transform.match(/scale\(([^)]+)\)/);
         if (match) {
           const factor = parseFloat(match[1]) || 1;
+          const prevScrollRatio = scrollArea.scrollHeight > 0 ? scrollArea.scrollTop / scrollArea.scrollHeight : 0;
           state.zoom = Math.min(2.5, Math.max(0.6, Number((state.zoom * factor).toFixed(2))));
           btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
-          await renderCurrentPage();
+          await renderAllPages();
+          scrollArea.scrollTop = Math.round(prevScrollRatio * scrollArea.scrollHeight);
         }
       }
     });
-
-    // --- DIBUJO Y RECHAZO DE PALMA ---
-    activeCanvas.addEventListener('pointerdown', (e) => {
-      if (state.isPinching) return;
-      if (state.palmOnly && e.pointerType !== 'pen') return;
-      if (state.isDrawing) return;
-
-      e.preventDefault();
-      state.isDrawing = true;
-      state.activePointerId = e.pointerId;
-      try {
-        activeCanvas.setPointerCapture(e.pointerId);
-      } catch (_) {}
-
-      const pt = getNormalizedPoint(e);
-      if (state.tool === 'eraser') {
-        eraseAtPoint(pt);
-        return;
-      }
-
-      state.currentStroke = {
-        tool: state.tool,
-        color: state.color,
-        sizeMult: getSizeMultiplier(),
-        points: [pt]
-      };
-    });
-
-    activeCanvas.addEventListener('pointermove', (e) => {
-      if (!state.isDrawing || state.isPinching || e.pointerId !== state.activePointerId) return;
-      if (state.palmOnly && e.pointerType !== 'pen') return;
-
-      e.preventDefault();
-      const pt = getNormalizedPoint(e);
-      if (state.tool === 'eraser') {
-        eraseAtPoint(pt);
-        return;
-      }
-
-      if (!state.currentStroke) return;
-      state.currentStroke.points.push(pt);
-
-      clearActiveCanvas();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const ctx = activeCanvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawSingleStroke(ctx, state.currentStroke, activeCanvas.clientWidth, activeCanvas.clientHeight);
-    });
-
-    function finishStroke(e) {
-      if (!state.isDrawing) return;
-      if (e && e.pointerId !== undefined && e.pointerId !== state.activePointerId) return;
-
-      state.isDrawing = false;
-      if (state.activePointerId !== null) {
-        try {
-          if (activeCanvas.hasPointerCapture(state.activePointerId)) {
-            activeCanvas.releasePointerCapture(state.activePointerId);
-          }
-        } catch (_) {}
-      }
-      state.activePointerId = null;
-
-      if (state.tool !== 'eraser' && state.currentStroke && state.currentStroke.points.length > 0) {
-        const note = getCurrentNote();
-        if (note) {
-          const pageData = note.pages[state.currentPageIndex];
-          pageData.strokes.push(state.currentStroke);
-          markNoteLocallyModified(note);
-          const dpr = Math.min(window.devicePixelRatio || 1, 2);
-          redrawStrokesCanvas(pageData, strokesCanvas.clientWidth, strokesCanvas.clientHeight, dpr);
-        }
-      }
-
-      state.currentStroke = null;
-      clearActiveCanvas();
-    }
-
-    activeCanvas.addEventListener('pointerup', finishStroke);
-    activeCanvas.addEventListener('pointercancel', finishStroke);
 
     // --- EXPORTACIÓN PDF CON CAPAS EDITABLES INCRUSTADAS ---
     async function buildAnnotatedPdfBlob(note) {
@@ -1696,7 +1809,6 @@
         pdfPage.drawImage(pngImage, { x: 0, y: 0, width, height });
       }
 
-      // Incrustamos los trazos editables y el PDF original limpio dentro del mismo PDF
       const editablePayload = {
         version: 1,
         paperTemplate: note.paperTemplate || 'blank',
@@ -2000,7 +2112,7 @@
       note.paperTemplate = e.target.value;
       state.paperTemplate = e.target.value;
       markNoteLocallyModified(note);
-      await renderCurrentPage();
+      await renderAllPages();
     });
 
     strokeSizeSelect.addEventListener('change', (e) => {
@@ -2017,7 +2129,7 @@
       }
       pageData.orientation = pageData.orientation === 'landscape' ? 'portrait' : 'landscape';
       markNoteLocallyModified(note);
-      await renderCurrentPage();
+      await renderAllPages();
     });
 
     document.getElementById('btn-add-page').addEventListener('click', async () => {
@@ -2025,23 +2137,22 @@
       if (!note) return;
       const currentOrient = note.pages[state.currentPageIndex]?.orientation || 'portrait';
       note.pages.push(createBlankPage(currentOrient));
-      state.currentPageIndex = note.pages.length - 1;
+      const newIdx = note.pages.length - 1;
       markNoteLocallyModified(note);
-      await renderCurrentPage();
+      await renderAllPages();
+      scrollToPage(newIdx);
     });
 
-    document.getElementById('btn-prev-page').addEventListener('click', async () => {
+    document.getElementById('btn-prev-page').addEventListener('click', () => {
       if (state.currentPageIndex > 0) {
-        state.currentPageIndex--;
-        await renderCurrentPage();
+        scrollToPage(state.currentPageIndex - 1);
       }
     });
 
-    document.getElementById('btn-next-page').addEventListener('click', async () => {
+    document.getElementById('btn-next-page').addEventListener('click', () => {
       const note = getCurrentNote();
       if (note && state.currentPageIndex < note.pages.length - 1) {
-        state.currentPageIndex++;
-        await renderCurrentPage();
+        scrollToPage(state.currentPageIndex + 1);
       }
     });
 
@@ -2064,12 +2175,14 @@
     document.getElementById('btn-undo').addEventListener('click', () => {
       const note = getCurrentNote();
       if (!note) return;
-      const pageData = note.pages[state.currentPageIndex];
-      if (pageData.strokes.length > 0) {
+      const idx = state.currentPageIndex;
+      const pageData = note.pages[idx];
+      const dom = state.pageDomList[idx];
+      if (pageData && dom && pageData.strokes.length > 0) {
         pageData.strokes.pop();
         markNoteLocallyModified(note);
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        redrawStrokesCanvas(pageData, strokesCanvas.clientWidth, strokesCanvas.clientHeight, dpr);
+        redrawStrokesCanvas(dom.strokesCvs, pageData, dom.strokesCvs.clientWidth, dom.strokesCvs.clientHeight, dpr);
       }
     });
 
@@ -2077,25 +2190,30 @@
       state.palmOnly = !state.palmOnly;
       e.currentTarget.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
       e.currentTarget.classList.toggle('active', state.palmOnly);
-      showToast(state.palmOnly ? 'Solo lápiz ON (usá 2 dedos para mover/zoom)' : 'Táctil y lápiz habilitados');
+      editorView.classList.toggle('palm-strict', state.palmOnly);
+      showToast(
+        state.palmOnly
+          ? 'Solo lápiz ON (palma bloqueada, 2 dedos para mover/zoom)'
+          : 'Solo lápiz OFF (1 dedo mueve, 2 dedos zoom, lápiz escribe)'
+      );
     });
 
     document.getElementById('btn-zoom-in').addEventListener('click', async () => {
       state.zoom = Math.min(2.5, Number((state.zoom + 0.15).toFixed(2)));
       btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
-      await renderCurrentPage();
+      await renderAllPages();
     });
 
     document.getElementById('btn-zoom-out').addEventListener('click', async () => {
       state.zoom = Math.max(0.6, Number((state.zoom - 0.15).toFixed(2)));
       btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
-      await renderCurrentPage();
+      await renderAllPages();
     });
 
     btnZoomReset.addEventListener('click', async () => {
       state.zoom = 1;
       btnZoomReset.textContent = '100%';
-      await renderCurrentPage();
+      await renderAllPages();
     });
 
     document.getElementById('btn-export-pdf').addEventListener('click', downloadAnnotatedPdf);
@@ -2111,7 +2229,7 @@
       if (!editorView.classList.contains('hidden')) {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => {
-          renderCurrentPage();
+          renderAllPages();
         }, 120);
       }
     });
