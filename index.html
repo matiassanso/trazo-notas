@@ -2,14 +2,14 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Trazo — Estudio de Notas y PDFs</title>
   <link rel="manifest" href="./manifest.json" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       --bg-app: #0c0e13;
-      --bg-elevated: rgba(20, 24, 33, 0.92);
+      --bg-elevated: rgba(20, 24, 33, 0.94);
       --bg-card: #161a24;
       --bg-card-hover: #1d2230;
       --border: rgba(255, 255, 255, 0.08);
@@ -17,13 +17,9 @@
       --text-main: #f5f7fb;
       --text-muted: #98a2b3;
       --accent: #4f7cff;
-      --accent-hover: #3b69f5;
       --accent-soft: rgba(79, 124, 255, 0.16);
-      --success: #12b76a;
       --success-soft: rgba(18, 183, 106, 0.15);
-      --warning: #f79009;
       --warning-soft: rgba(247, 144, 9, 0.15);
-      --danger: #f04438;
       --danger-soft: rgba(240, 68, 56, 0.15);
       --shadow-lg: 0 20px 45px rgba(0, 0, 0, 0.55);
       --shadow-md: 0 10px 25px rgba(0, 0, 0, 0.35);
@@ -46,6 +42,7 @@
       color: var(--text-main);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       overflow: hidden;
+      overscroll-behavior: none;
     }
 
     button, input, select {
@@ -444,7 +441,7 @@
       white-space: nowrap;
     }
 
-    /* Área de desplazamiento fluida */
+    /* Área de desplazamiento */
     #canvas-scroll-area {
       flex: 1;
       width: 100%;
@@ -458,7 +455,7 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      touch-action: pan-x pan-y pinch-zoom;
+      touch-action: pan-x pan-y;
     }
 
     #page-stage {
@@ -469,6 +466,7 @@
       border-radius: 4px;
       overflow: hidden;
       margin-bottom: 48px;
+      transform-origin: top center;
     }
 
     #page-stage canvas {
@@ -487,14 +485,10 @@
       pointer-events: none;
     }
 
+    /* Siempre touch-action: none para que el navegador no robe el trazo del lápiz */
     #active-canvas {
       z-index: 3;
       touch-action: none;
-    }
-
-    /* Con Solo lápiz activo, dejamos pasar el desplazamiento táctil de dedos/palma */
-    #active-canvas.palm-only-canvas {
-      touch-action: pan-x pan-y pinch-zoom;
     }
 
     #toast {
@@ -541,8 +535,8 @@
         flex-shrink: 0;
       }
       .note-title-input {
-        min-width: 115px;
-        max-width: 150px;
+        min-width: 110px;
+        max-width: 145px;
         padding: 5px 8px;
         font-size: 0.84rem;
       }
@@ -581,7 +575,7 @@
         <div class="brand-mark">T</div>
         <div>
           <h1 class="brand-title">Trazo</h1>
-          <p class="brand-sub">Estudio visual de notas y PDFs con sincronización manual a Google Drive</p>
+          <p class="brand-sub">Estudio visual de notas y PDFs con guardado local y sincronización manual</p>
         </div>
       </div>
 
@@ -689,6 +683,12 @@
     const A4_WIDTH = 595.28;
     const A4_HEIGHT = 841.89;
 
+    const DB_NAME = 'trazo_db';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'notes';
+    const LEGACY_KEYS = ['trazo_notes_v2', 'trazo_notes_v1'];
+    const DRIVE_IDS_KEY = 'trazo_drive_ids_v1';
+
     const state = {
       notes: [],
       currentNoteId: null,
@@ -705,7 +705,12 @@
       activePointerId: null,
       currentStroke: null,
       isSyncing: false,
-      renderGeneration: 0
+      renderGeneration: 0,
+      isPinching: false,
+      pinchStartDist: 0,
+      pinchStartZoom: 1,
+      pinchLastMidX: 0,
+      pinchLastMidY: 0
     };
 
     const libCache = {
@@ -747,19 +752,33 @@
       syncStatusBadge.textContent = text;
     }
 
-    function updatePalmModeUi() {
-      activeCanvas.classList.toggle('palm-only-canvas', state.palmOnly);
+    // --- PERSISTENCIA ROBUSTA CON INDEXEDDB ---
+    let dbPromise = null;
+    function openDatabase() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+          reject(new Error('IndexedDB no disponible'));
+          return;
+        }
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      return dbPromise;
     }
-
-    const STORAGE_KEY = 'trazo_notes_v2';
-    const LEGACY_STORAGE_KEY = 'trazo_notes_v1';
-    const DRIVE_IDS_KEY = 'trazo_drive_ids_v1';
 
     function loadDriveIdMap() {
       try {
         const raw = localStorage.getItem(DRIVE_IDS_KEY);
         return raw ? JSON.parse(raw) : {};
-      } catch (err) {
+      } catch (_) {
         return {};
       }
     }
@@ -770,52 +789,95 @@
         const map = loadDriveIdMap();
         map[noteId] = driveFileId;
         localStorage.setItem(DRIVE_IDS_KEY, JSON.stringify(map));
+      } catch (_) {}
+    }
+
+    function normalizeNote(n, driveIdMap) {
+      return {
+        ...n,
+        paperTemplate: n.paperTemplate || 'blank',
+        driveFileId: n.driveFileId || driveIdMap[n.id] || null,
+        updatedAt: n.updatedAt || new Date().toISOString(),
+        pages: Array.isArray(n.pages) && n.pages.length
+          ? n.pages.map((p) => ({
+              orientation: p.orientation || 'portrait',
+              pdfWidth: p.pdfWidth || null,
+              pdfHeight: p.pdfHeight || null,
+              strokes: Array.isArray(p.strokes) ? p.strokes : []
+            }))
+          : [{ orientation: 'portrait', strokes: [] }]
+      };
+    }
+
+    async function saveNoteToDb(note) {
+      if (!note) return;
+      if (note.driveFileId) persistDriveIdForNote(note.id, note.driveFileId);
+      try {
+        const db = await openDatabase();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put(note);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
       } catch (err) {
-        console.warn('No se pudo guardar el ID de Drive aparte:', err);
+        console.warn('Error guardando en IndexedDB:', err);
       }
     }
 
-    function loadNotesFromStorage() {
-      const driveIdMap = loadDriveIdMap();
+    async function deleteNoteFromDb(noteId) {
       try {
-        let raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) {
-          raw = localStorage.getItem(LEGACY_STORAGE_KEY);
-        }
-        if (raw) {
+        const db = await openDatabase();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).delete(noteId);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (err) {
+        console.warn('Error borrando de IndexedDB:', err);
+      }
+    }
+
+    async function loadNotesFromStorage() {
+      const driveIdMap = loadDriveIdMap();
+      let dbNotes = [];
+
+      try {
+        const db = await openDatabase();
+        dbNotes = await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (err) {
+        console.warn('No se pudo leer IndexedDB:', err);
+      }
+
+      const existingIds = new Set(dbNotes.map((n) => n.id));
+      for (const key of LEGACY_KEYS) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) continue;
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
-            state.notes = parsed.map((n) => ({
-              ...n,
-              paperTemplate: n.paperTemplate || 'blank',
-              driveFileId: n.driveFileId || driveIdMap[n.id] || null,
-              pages: Array.isArray(n.pages) && n.pages.length
-                ? n.pages.map((p) => ({
-                    orientation: p.orientation || 'portrait',
-                    pdfWidth: p.pdfWidth || null,
-                    pdfHeight: p.pdfHeight || null,
-                    strokes: Array.isArray(p.strokes) ? p.strokes : []
-                  }))
-                : [{ orientation: 'portrait', strokes: [] }]
-            }));
+            for (const item of parsed) {
+              if (item && item.id && !existingIds.has(item.id)) {
+                const normalized = normalizeNote(item, driveIdMap);
+                dbNotes.push(normalized);
+                existingIds.add(normalized.id);
+                await saveNoteToDb(normalized);
+              }
+            }
           }
-        }
-      } catch (err) {
-        console.warn('Error leyendo almacenamiento local:', err);
+          localStorage.removeItem(key);
+        } catch (_) {}
       }
-    }
 
-    function saveNotesToStorage() {
-      state.notes.forEach((n) => {
-        if (n.driveFileId) {
-          persistDriveIdForNote(n.id, n.driveFileId);
-        }
-      });
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.notes));
-      } catch (err) {
-        console.warn('No se pudo persistir en localStorage:', err);
-      }
+      state.notes = dbNotes
+        .map((n) => normalizeNote(n, driveIdMap))
+        .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
     }
 
     function getCurrentNote() {
@@ -823,27 +885,27 @@
     }
 
     function createBlankPage(orientation = 'portrait') {
-      return {
-        orientation,
-        strokes: []
-      };
+      return { orientation, strokes: [] };
     }
 
-    function createNewNote(title = 'Nota sin título', pages = [createBlankPage('portrait')], pdfDataUrl = null, driveFileId = null) {
+    async function createNewNote(
+      title = 'Nota sin título',
+      pages = [createBlankPage('portrait')],
+      pdfDataUrl = null,
+      driveFileId = null,
+      paperTemplate = 'blank'
+    ) {
       const note = {
         id: 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
         title,
         updatedAt: new Date().toISOString(),
-        paperTemplate: 'blank',
+        paperTemplate,
         driveFileId,
         pdfDataUrl,
         pages
       };
-      if (driveFileId) {
-        persistDriveIdForNote(note.id, driveFileId);
-      }
       state.notes.unshift(note);
-      saveNotesToStorage();
+      await saveNoteToDb(note);
       renderNotesGrid();
       return note;
     }
@@ -864,7 +926,6 @@
           drawSingleStroke(ctx, stroke, thumbCanvas.width, thumbCanvas.height);
         });
       }
-
       return thumbCanvas.toDataURL('image/png');
     }
 
@@ -940,10 +1001,10 @@
         delBtn.type = 'button';
         delBtn.className = 'btn btn-danger';
         delBtn.textContent = 'Borrar';
-        delBtn.addEventListener('click', (e) => {
+        delBtn.addEventListener('click', async (e) => {
           e.stopPropagation();
           state.notes = state.notes.filter((item) => item.id !== note.id);
-          saveNotesToStorage();
+          await deleteNoteFromDb(note.id);
           renderNotesGrid();
           showToast('Nota eliminada');
         });
@@ -958,6 +1019,7 @@
       });
     }
 
+    // --- CARGA DIFERIDA DE LIBRERÍAS PDF ---
     function loadScriptWithFallback(urls) {
       return new Promise((resolve, reject) => {
         let index = 0;
@@ -1031,35 +1093,98 @@
       return bytes;
     }
 
+    // Extrae los trazos editables y el PDF base limpio si el archivo fue guardado por Trazo
+    async function extractTrazoDataFromPdf(pdf) {
+      try {
+        const attachments = await pdf.getAttachments();
+        if (!attachments) return null;
+
+        const jsonAtt = attachments['trazo-editable.json'];
+        if (!jsonAtt || !jsonAtt.content) return null;
+
+        const jsonText = new TextDecoder().decode(jsonAtt.content);
+        const parsed = JSON.parse(jsonText);
+        if (!parsed || !Array.isArray(parsed.pages)) return null;
+
+        let originalPdfDataUrl = null;
+        const origPdfAtt = attachments['trazo-original.pdf'];
+        if (origPdfAtt && origPdfAtt.content) {
+          const origBlob = new Blob([origPdfAtt.content], { type: 'application/pdf' });
+          originalPdfDataUrl = await blobToDataUrl(origBlob);
+        }
+
+        return {
+          paperTemplate: parsed.paperTemplate || 'blank',
+          pages: parsed.pages,
+          hasOriginalPdf: Boolean(parsed.hasOriginalPdf),
+          originalPdfDataUrl
+        };
+      } catch (err) {
+        console.warn('Sin datos editables incrustados en este PDF:', err);
+        return null;
+      }
+    }
+
+    async function parsePdfIntoNoteData(dataUrl) {
+      const pdfjs = await ensurePdfJs();
+      const bytes = dataUrlToUint8Array(dataUrl);
+      const pdf = await pdfjs.getDocument({ data: bytes.slice(0), disableWorker: true }).promise;
+
+      const embedded = await extractTrazoDataFromPdf(pdf);
+      if (embedded) {
+        await pdf.destroy();
+        return {
+          pages: embedded.pages,
+          pdfDataUrl: embedded.hasOriginalPdf ? embedded.originalPdfDataUrl : null,
+          paperTemplate: embedded.paperTemplate
+        };
+      }
+
+      const pages = [];
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const vp = page.getViewport({ scale: 1 });
+        pages.push({
+          orientation: vp.width > vp.height ? 'landscape' : 'portrait',
+          pdfWidth: vp.width,
+          pdfHeight: vp.height,
+          strokes: []
+        });
+      }
+      await pdf.destroy();
+
+      return { pages, pdfDataUrl: dataUrl, paperTemplate: 'blank' };
+    }
+
     async function handlePdfUpload(file) {
       if (!file) return;
       try {
         showToast('Cargando PDF...');
-        const pdfjs = await ensurePdfJs();
         const dataUrl = await fileToDataUrl(file);
-        const bytes = dataUrlToUint8Array(dataUrl);
-        const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), disableWorker: true });
-        const pdf = await loadingTask.promise;
-
-        const pages = [];
-        for (let p = 1; p <= pdf.numPages; p++) {
-          const page = await pdf.getPage(p);
-          const vp = page.getViewport({ scale: 1 });
-          pages.push({
-            orientation: vp.width > vp.height ? 'landscape' : 'portrait',
-            pdfWidth: vp.width,
-            pdfHeight: vp.height,
-            strokes: []
-          });
-        }
+        const parsed = await parsePdfIntoNoteData(dataUrl);
 
         const cleanTitle = file.name.replace(/\.pdf$/i, '') || 'Documento PDF';
-        const created = createNewNote(cleanTitle, pages, dataUrl, null);
+        const created = await createNewNote(
+          cleanTitle,
+          parsed.pages,
+          parsed.pdfDataUrl,
+          null,
+          parsed.paperTemplate
+        );
         await openNote(created.id);
-        showToast(`PDF listo (${pdf.numPages} pág.)`);
+        showToast(`PDF listo (${parsed.pages.length} pág.)`);
       } catch (err) {
         console.error(err);
-        showToast('No se pudo abrir el PDF.');
+        showToast('No se pudo abrir el PDF. Verificá que no tenga contraseña.');
+      }
+    }
+
+    async function releaseCurrentPdf() {
+      if (state.pdfDoc) {
+        try {
+          await state.pdfDoc.destroy();
+        } catch (_) {}
+        state.pdfDoc = null;
       }
     }
 
@@ -1067,11 +1192,12 @@
       const note = state.notes.find((n) => n.id === noteId);
       if (!note) return;
 
+      await releaseCurrentPdf();
+
       state.currentNoteId = note.id;
       state.currentPageIndex = 0;
       state.zoom = 1;
       btnZoomReset.textContent = '100%';
-      state.pdfDoc = null;
       state.pdfDataUrl = note.pdfDataUrl || null;
       state.paperTemplate = note.paperTemplate || 'blank';
       paperTemplateSelect.value = state.paperTemplate;
@@ -1084,7 +1210,6 @@
 
       homeView.classList.add('hidden');
       editorView.classList.remove('hidden');
-      updatePalmModeUi();
 
       if (state.pdfDataUrl) {
         try {
@@ -1176,6 +1301,7 @@
       const cssHeight = Math.round(cssWidth * ratio);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
+      pageStage.style.transform = '';
       pageStage.style.width = `${cssWidth}px`;
       pageStage.style.height = `${cssHeight}px`;
 
@@ -1316,24 +1442,52 @@
 
     function markNoteLocallyModified(note) {
       note.updatedAt = new Date().toISOString();
-      saveNotesToStorage();
+      saveNoteToDb(note);
       setSyncStatus('local', note.driveFileId ? 'Cambios sin subir' : 'Solo local');
+    }
+
+    // --- GOMA DE BORRAR PRECISA POR SEGMENTOS ---
+    function distToSegment(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+      let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function strokeHitsPoint(stroke, normPt, threshold) {
+      const pts = stroke.points || [];
+      if (!pts.length) return false;
+      if (pts.length === 1) {
+        return Math.hypot(pts[0].x - normPt.x, pts[0].y - normPt.y) < threshold;
+      }
+
+      if (stroke.tool === 'highlighter-straight') {
+        const p0 = pts[0];
+        const p1 = pts[pts.length - 1];
+        const alignedY = Math.abs(p1.y - p0.y) < 0.018 && Math.abs(p1.x - p0.x) > 0.02 ? p0.y : p1.y;
+        return distToSegment(normPt.x, normPt.y, p0.x, p0.y, p1.x, alignedY) < threshold * 1.45;
+      }
+
+      const hitDist = stroke.tool === 'highlighter-free' ? threshold * 1.45 : threshold;
+      for (let i = 1; i < pts.length; i++) {
+        if (distToSegment(normPt.x, normPt.y, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y) < hitDist) {
+          return true;
+        }
+      }
+      return false;
     }
 
     function eraseAtPoint(normPt) {
       const note = getCurrentNote();
       if (!note) return;
       const pageData = note.pages[state.currentPageIndex];
-      const threshold = 0.025;
+      const threshold = 0.022;
       const before = pageData.strokes.length;
 
-      pageData.strokes = pageData.strokes.filter((stroke) => {
-        return !(stroke.points || []).some((pt) => {
-          const dx = pt.x - normPt.x;
-          const dy = pt.y - normPt.y;
-          return Math.hypot(dx, dy) < threshold;
-        });
-      });
+      pageData.strokes = pageData.strokes.filter((stroke) => !strokeHitsPoint(stroke, normPt, threshold));
 
       if (pageData.strokes.length !== before) {
         markNoteLocallyModified(note);
@@ -1342,10 +1496,86 @@
       }
     }
 
+    function cancelActiveStroke() {
+      if (!state.isDrawing) return;
+      state.isDrawing = false;
+      if (state.activePointerId !== null) {
+        try {
+          if (activeCanvas.hasPointerCapture(state.activePointerId)) {
+            activeCanvas.releasePointerCapture(state.activePointerId);
+          }
+        } catch (_) {}
+      }
+      state.activePointerId = null;
+      state.currentStroke = null;
+      clearActiveCanvas();
+    }
+
+    // --- GESTOS DE 2 DEDOS (ZOOM + DESPLAZAMIENTO) ---
+    function getTouchMetrics(touches) {
+      const t0 = touches[0];
+      const t1 = touches[1];
+      const dx = t1.clientX - t0.clientX;
+      const dy = t1.clientY - t0.clientY;
+      return {
+        dist: Math.hypot(dx, dy),
+        midX: (t0.clientX + t1.clientX) / 2,
+        midY: (t0.clientY + t1.clientY) / 2
+      };
+    }
+
+    activeCanvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        cancelActiveStroke();
+        const m = getTouchMetrics(e.touches);
+        state.isPinching = true;
+        state.pinchStartDist = m.dist || 1;
+        state.pinchStartZoom = state.zoom;
+        state.pinchLastMidX = m.midX;
+        state.pinchLastMidY = m.midY;
+      }
+    }, { passive: false });
+
+    activeCanvas.addEventListener('touchmove', (e) => {
+      if (state.isPinching && e.touches.length === 2) {
+        e.preventDefault();
+        const m = getTouchMetrics(e.touches);
+        const dx = m.midX - state.pinchLastMidX;
+        const dy = m.midY - state.pinchLastMidY;
+        scrollArea.scrollLeft -= dx;
+        scrollArea.scrollTop -= dy;
+        state.pinchLastMidX = m.midX;
+        state.pinchLastMidY = m.midY;
+
+        const factor = m.dist / state.pinchStartDist;
+        const nextZoom = Math.min(2.5, Math.max(0.6, state.pinchStartZoom * factor));
+        const previewScale = nextZoom / state.zoom;
+        pageStage.style.transform = `scale(${previewScale})`;
+        btnZoomReset.textContent = `${Math.round(nextZoom * 100)}%`;
+      }
+    }, { passive: false });
+
+    activeCanvas.addEventListener('touchend', async (e) => {
+      if (state.isPinching && e.touches.length < 2) {
+        state.isPinching = false;
+        const match = pageStage.style.transform.match(/scale\(([^)]+)\)/);
+        if (match) {
+          const factor = parseFloat(match[1]) || 1;
+          state.zoom = Math.min(2.5, Math.max(0.6, Number((state.zoom * factor).toFixed(2))));
+          btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
+          await renderCurrentPage();
+        }
+      }
+    });
+
+    // --- DIBUJO Y RECHAZO DE PALMA ---
     activeCanvas.addEventListener('pointerdown', (e) => {
+      if (state.isPinching) return;
       if (state.palmOnly && e.pointerType !== 'pen') return;
       if (state.isDrawing) return;
 
+      e.preventDefault();
       state.isDrawing = true;
       state.activePointerId = e.pointerId;
       try {
@@ -1367,9 +1597,10 @@
     });
 
     activeCanvas.addEventListener('pointermove', (e) => {
-      if (!state.isDrawing || e.pointerId !== state.activePointerId) return;
+      if (!state.isDrawing || state.isPinching || e.pointerId !== state.activePointerId) return;
       if (state.palmOnly && e.pointerType !== 'pen') return;
 
+      e.preventDefault();
       const pt = getNormalizedPoint(e);
       if (state.tool === 'eraser') {
         eraseAtPoint(pt);
@@ -1418,6 +1649,7 @@
     activeCanvas.addEventListener('pointerup', finishStroke);
     activeCanvas.addEventListener('pointercancel', finishStroke);
 
+    // --- EXPORTACIÓN PDF CON CAPAS EDITABLES INCRUSTADAS ---
     async function buildAnnotatedPdfBlob(note) {
       if (!note) throw new Error('No hay nota activa');
 
@@ -1425,8 +1657,9 @@
       const outPdf = await PDFDocument.create();
 
       let srcPdf = null;
+      let srcBytes = null;
       if (note.pdfDataUrl) {
-        const srcBytes = dataUrlToUint8Array(note.pdfDataUrl);
+        srcBytes = dataUrlToUint8Array(note.pdfDataUrl);
         srcPdf = await PDFDocument.load(srcBytes);
       }
 
@@ -1460,11 +1693,26 @@
         const pngBytes = dataUrlToUint8Array(pngDataUrl);
         const pngImage = await outPdf.embedPng(pngBytes);
 
-        pdfPage.drawImage(pngImage, {
-          x: 0,
-          y: 0,
-          width,
-          height
+        pdfPage.drawImage(pngImage, { x: 0, y: 0, width, height });
+      }
+
+      // Incrustamos los trazos editables y el PDF original limpio dentro del mismo PDF
+      const editablePayload = {
+        version: 1,
+        paperTemplate: note.paperTemplate || 'blank',
+        hasOriginalPdf: Boolean(srcBytes),
+        pages: note.pages
+      };
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(editablePayload));
+      await outPdf.attach(jsonBytes, 'trazo-editable.json', {
+        mimeType: 'application/json',
+        description: 'Trazos editables de Trazo'
+      });
+
+      if (srcBytes) {
+        await outPdf.attach(srcBytes, 'trazo-original.pdf', {
+          mimeType: 'application/pdf',
+          description: 'PDF original limpio para edición'
         });
       }
 
@@ -1476,7 +1724,7 @@
       const note = getCurrentNote();
       if (!note) return;
       try {
-        showToast('Generando PDF...');
+        showToast('Generando PDF editable...');
         const blob = await buildAnnotatedPdfBlob(note);
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1494,7 +1742,8 @@
       }
     }
 
-    function requestDriveToken(interactive = true) {
+    // --- GOOGLE DRIVE (100% MANUAL Y SIN DUPLICADOS) ---
+    function requestDriveToken(forceConsent = false) {
       return new Promise((resolve, reject) => {
         if (!window.google?.accounts?.oauth2) {
           reject(new Error('Google Identity Services no está disponible.'));
@@ -1512,51 +1761,53 @@
             resolve(driveAccessToken);
           }
         });
-        tokenClient.requestAccessToken({ prompt: interactive ? (driveAccessToken ? '' : 'consent') : 'none' });
+        tokenClient.requestAccessToken({ prompt: forceConsent || !driveAccessToken ? 'consent' : '' });
       });
     }
 
-    async function getOrCreateDriveFolder(token) {
+    async function driveFetch(url, options = {}, retried = false) {
+      const token = driveAccessToken || (await requestDriveToken(false));
+      const headers = { ...(options.headers || {}), Authorization: `Bearer ${token}` };
+      const res = await fetch(url, { ...options, headers });
+      if (res.status === 401 && !retried) {
+        driveAccessToken = null;
+        await requestDriveToken(true);
+        return driveFetch(url, options, true);
+      }
+      return res;
+    }
+
+    async function getOrCreateDriveFolder() {
       const query = encodeURIComponent(
         `name = '${DRIVE_FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`
       );
-      const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-
+      const searchRes = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)`);
       if (searchRes.ok) {
         const data = await searchRes.json();
-        if (data.files && data.files.length > 0) {
-          return data.files[0].id;
-        }
+        if (data.files && data.files.length > 0) return data.files[0].id;
       }
 
-      const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+      const createRes = await driveFetch('https://www.googleapis.com/drive/v3/files', {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: DRIVE_FOLDER_NAME,
           mimeType: 'application/vnd.google-apps.folder'
         })
       });
-
       if (!createRes.ok) return null;
       const createdFolder = await createRes.json();
       return createdFolder.id;
     }
 
-    async function findExistingDriveFile(token, folderId, fileName) {
+    async function findExistingDriveFile(folderId, fileName) {
       const escapedName = fileName.replace(/'/g, "\\'");
       const parentClause = folderId ? `'${folderId}' in parents and ` : '';
       const query = encodeURIComponent(
         `${parentClause}name = '${escapedName}' and mimeType = 'application/pdf' and trashed = false`
       );
-      const res = await fetch(
-        `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc&pageSize=1`,
-        { headers: { Authorization: `Bearer ${token}` } }
+      const res = await driveFetch(
+        `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc&pageSize=1`
       );
       if (!res.ok) return null;
       const data = await res.json();
@@ -1571,14 +1822,12 @@
 
       try {
         const pdfBlob = await buildAnnotatedPdfBlob(note);
-        const token = driveAccessToken || (await requestDriveToken(true));
-
         const safeTitle = (note.title || 'nota-trazo').trim() || 'nota-trazo';
         const fileName = safeTitle.toLowerCase().endsWith('.pdf') ? safeTitle : `${safeTitle}.pdf`;
-        const folderId = await getOrCreateDriveFolder(token);
+        const folderId = await getOrCreateDriveFolder();
 
         if (!note.driveFileId) {
-          const existing = await findExistingDriveFile(token, folderId, fileName);
+          const existing = await findExistingDriveFile(folderId, fileName);
           if (existing && existing.id) {
             note.driveFileId = existing.id;
             persistDriveIdForNote(note.id, existing.id);
@@ -1586,14 +1835,11 @@
         }
 
         if (note.driveFileId) {
-          const patchRes = await fetch(
+          const patchRes = await driveFetch(
             `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(note.driveFileId)}?uploadType=media`,
             {
               method: 'PATCH',
-              headers: {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'application/pdf'
-              },
+              headers: { 'Content-Type': 'application/pdf' },
               body: pdfBlob
             }
           );
@@ -1603,37 +1849,25 @@
           } else if (!patchRes.ok) {
             throw new Error(`PATCH falló (${patchRes.status})`);
           } else {
-            await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(note.driveFileId)}`, {
+            await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(note.driveFileId)}`, {
               method: 'PATCH',
-              headers: {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'application/json'
-              },
+              headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ name: fileName })
             });
           }
         }
 
         if (!note.driveFileId) {
-          const metadata = {
-            name: fileName,
-            mimeType: 'application/pdf'
-          };
-          if (folderId) {
-            metadata.parents = [folderId];
-          }
+          const metadata = { name: fileName, mimeType: 'application/pdf' };
+          if (folderId) metadata.parents = [folderId];
 
           const formData = new FormData();
           formData.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
           formData.append('file', pdfBlob, fileName);
 
-          const uploadRes = await fetch(
+          const uploadRes = await driveFetch(
             'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
-            {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${token}` },
-              body: formData
-            }
+            { method: 'POST', body: formData }
           );
 
           if (!uploadRes.ok) {
@@ -1647,12 +1881,11 @@
         }
 
         note.updatedAt = new Date().toISOString();
-        saveNotesToStorage();
+        await saveNoteToDb(note);
         setSyncStatus('synced', 'Sincronizado');
         showToast(`Actualizado en Drive (${fileName})`);
       } catch (err) {
         console.error('Error sincronizando con Drive:', err);
-        driveAccessToken = null;
         setSyncStatus('error', 'Error Drive');
         showToast('No se pudo sincronizar con Drive.');
       } finally {
@@ -1663,21 +1896,16 @@
     async function bringPdfsFromDrive() {
       try {
         showToast('Buscando PDFs en Google Drive...');
-        const token = driveAccessToken || (await requestDriveToken(true));
-        const folderId = await getOrCreateDriveFolder(token);
+        const folderId = await getOrCreateDriveFolder();
         const parentClause = folderId ? `'${folderId}' in parents and ` : '';
         const q = encodeURIComponent(
           `${parentClause}mimeType = 'application/pdf' and trashed = false`
         );
 
-        const listRes = await fetch(
-          `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=20`,
-          { headers: { Authorization: `Bearer ${token}` } }
+        const listRes = await driveFetch(
+          `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=20`
         );
-
-        if (!listRes.ok) {
-          throw new Error(`Error al listar archivos (${listRes.status})`);
-        }
+        if (!listRes.ok) throw new Error(`Error al listar archivos (${listRes.status})`);
 
         const data = await listRes.json();
         const files = data.files || [];
@@ -1686,59 +1914,57 @@
           return;
         }
 
-        const pdfjs = await ensurePdfJs();
         let importedCount = 0;
+        let updatedCount = 0;
 
         for (const f of files) {
           const existing = state.notes.find((n) => n.driveFileId === f.id);
-          if (existing) continue;
+          const driveTime = f.modifiedTime ? new Date(f.modifiedTime).getTime() : 0;
+          const localTime = existing ? new Date(existing.updatedAt).getTime() : 0;
 
-          const dlRes = await fetch(
-            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`,
-            { headers: { Authorization: `Bearer ${token}` } }
+          if (existing && driveTime <= localTime + 2000) continue;
+
+          const dlRes = await driveFetch(
+            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`
           );
           if (!dlRes.ok) continue;
 
           const blob = await dlRes.blob();
           const dataUrl = await blobToDataUrl(blob);
-          const bytes = dataUrlToUint8Array(dataUrl);
-          const pdf = await pdfjs.getDocument({ data: bytes.slice(0), disableWorker: true }).promise;
-
-          const pages = [];
-          for (let p = 1; p <= pdf.numPages; p++) {
-            const page = await pdf.getPage(p);
-            const vp = page.getViewport({ scale: 1 });
-            pages.push({
-              orientation: vp.width > vp.height ? 'landscape' : 'portrait',
-              pdfWidth: vp.width,
-              pdfHeight: vp.height,
-              strokes: []
-            });
-          }
-
+          const parsed = await parsePdfIntoNoteData(dataUrl);
           const title = (f.name || 'PDF de Drive').replace(/\.pdf$/i, '');
-          createNewNote(title, pages, dataUrl, f.id);
-          importedCount++;
+
+          if (existing) {
+            existing.title = title;
+            existing.pages = parsed.pages;
+            existing.pdfDataUrl = parsed.pdfDataUrl;
+            existing.paperTemplate = parsed.paperTemplate;
+            existing.updatedAt = f.modifiedTime || new Date().toISOString();
+            await saveNoteToDb(existing);
+            updatedCount++;
+          } else {
+            await createNewNote(title, parsed.pages, parsed.pdfDataUrl, f.id, parsed.paperTemplate);
+            importedCount++;
+          }
         }
 
         renderNotesGrid();
-        showToast(
-          importedCount > 0
-            ? `Se trajeron ${importedCount} archivo(s) desde Drive`
-            : 'Tus archivos de Drive ya están en la lista'
-        );
+        if (importedCount > 0 || updatedCount > 0) {
+          showToast(`Drive listo: ${importedCount} nuevo(s), ${updatedCount} actualizado(s)`);
+        } else {
+          showToast('Tus archivos ya están al día con Drive');
+        }
       } catch (err) {
         console.error(err);
-        driveAccessToken = null;
         showToast('No se pudieron traer archivos desde Drive');
       }
     }
 
-    // Eventos
+    // --- EVENTOS DE INTERFAZ ---
     document.getElementById('btn-sync-from-drive').addEventListener('click', bringPdfsFromDrive);
 
     document.getElementById('btn-new-blank').addEventListener('click', async () => {
-      const note = createNewNote('Nota A4', [createBlankPage('portrait')], null, null);
+      const note = await createNewNote('Nota A4', [createBlankPage('portrait')], null, null, 'blank');
       await openNote(note.id);
     });
 
@@ -1752,10 +1978,10 @@
       if (file) await handlePdfUpload(file);
     });
 
-    document.getElementById('btn-back-home').addEventListener('click', () => {
+    document.getElementById('btn-back-home').addEventListener('click', async () => {
       state.renderGeneration++;
       state.currentNoteId = null;
-      state.pdfDoc = null;
+      await releaseCurrentPdf();
       renderNotesGrid();
       editorView.classList.add('hidden');
       homeView.classList.remove('hidden');
@@ -1851,18 +2077,17 @@
       state.palmOnly = !state.palmOnly;
       e.currentTarget.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
       e.currentTarget.classList.toggle('active', state.palmOnly);
-      updatePalmModeUi();
-      showToast(state.palmOnly ? 'Solo lápiz activado (dedo desplaza)' : 'Táctil y lápiz habilitados');
+      showToast(state.palmOnly ? 'Solo lápiz ON (usá 2 dedos para mover/zoom)' : 'Táctil y lápiz habilitados');
     });
 
     document.getElementById('btn-zoom-in').addEventListener('click', async () => {
-      state.zoom = Math.min(2.2, Number((state.zoom + 0.15).toFixed(2)));
+      state.zoom = Math.min(2.5, Number((state.zoom + 0.15).toFixed(2)));
       btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
       await renderCurrentPage();
     });
 
     document.getElementById('btn-zoom-out').addEventListener('click', async () => {
-      state.zoom = Math.max(0.65, Number((state.zoom - 0.15).toFixed(2)));
+      state.zoom = Math.max(0.6, Number((state.zoom - 0.15).toFixed(2)));
       btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
       await renderCurrentPage();
     });
@@ -1891,8 +2116,11 @@
       }
     });
 
-    loadNotesFromStorage();
-    renderNotesGrid();
+    // Arranque inicial asíncrono
+    (async () => {
+      await loadNotesFromStorage();
+      renderNotesGrid();
+    })();
   </script>
 </body>
 </html>
