@@ -2,15 +2,14 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Trazo — Estudio de Notas y PDFs</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
   <title>Trazo — Estudio de Notas y PDFs</title>
   <link rel="manifest" href="./manifest.json" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
       --bg-app: #0c0e13;
-      --bg-elevated: rgba(20, 24, 33, 0.86);
+      --bg-elevated: rgba(20, 24, 33, 0.92);
       --bg-card: #161a24;
       --bg-card-hover: #1d2230;
       --border: rgba(255, 255, 255, 0.08);
@@ -72,8 +71,8 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      padding: 16px 24px;
+      gap: 12px;
+      padding: 14px 20px;
       background: var(--bg-elevated);
       backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
@@ -86,35 +85,35 @@
     }
 
     .brand-mark {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
       background: linear-gradient(135deg, #4f7cff, #7c5cff);
       display: grid;
       place-items: center;
       font-weight: 800;
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       color: #fff;
       box-shadow: 0 6px 18px rgba(79, 124, 255, 0.35);
     }
 
     .brand-title {
       margin: 0;
-      font-size: 1.3rem;
+      font-size: 1.25rem;
       font-weight: 700;
       letter-spacing: -0.02em;
     }
 
     .brand-sub {
       margin: 2px 0 0;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--text-muted);
     }
 
     .header-actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
     }
 
@@ -122,14 +121,15 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
-      padding: 9px 14px;
-      border-radius: 11px;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       background-color: var(--bg-card);
-      font-size: 0.88rem;
+      font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
       transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
     }
 
@@ -149,18 +149,10 @@
       box-shadow: 0 6px 16px rgba(79, 124, 255, 0.28);
     }
 
-    .btn-primary:hover {
-      filter: brightness(1.06);
-    }
-
     .btn-success {
       background-color: var(--success-soft);
       border-color: rgba(18, 183, 106, 0.38);
       color: #6ce9a6;
-    }
-
-    .btn-success:hover {
-      background-color: rgba(18, 183, 106, 0.24);
     }
 
     .btn-danger {
@@ -169,36 +161,31 @@
       color: #fda29b;
     }
 
-    .btn-danger:hover {
-      background-color: rgba(240, 68, 56, 0.24);
-    }
-
     .home-body {
       flex: 1;
       overflow-y: auto;
-      padding: 24px;
+      -webkit-overflow-scrolling: touch;
+      padding: 20px;
     }
 
     .section-bar {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
 
     .section-title {
       margin: 0;
-      font-size: 1rem;
+      font-size: 0.95rem;
       font-weight: 600;
       color: var(--text-muted);
     }
 
     .notes-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
-      gap: 18px;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 16px;
     }
 
     .note-card {
@@ -210,24 +197,22 @@
       flex-direction: column;
       cursor: pointer;
       box-shadow: var(--shadow-md);
-      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      transition: transform 0.16s ease, border-color 0.16s ease;
     }
 
     .note-card:hover {
-      transform: translateY(-3px);
+      transform: translateY(-2px);
       border-color: rgba(79, 124, 255, 0.45);
-      box-shadow: var(--shadow-lg);
     }
 
     .note-thumb-wrap {
-      height: 146px;
+      height: 140px;
       background-color: #10131a;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 12px;
-      position: relative;
     }
 
     .note-thumb {
@@ -240,10 +225,10 @@
     }
 
     .note-card-body {
-      padding: 14px 16px;
+      padding: 13px 15px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
       flex: 1;
     }
 
@@ -255,7 +240,7 @@
     }
 
     .note-badge {
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
@@ -266,7 +251,7 @@
     }
 
     .sync-pill {
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       font-weight: 600;
       padding: 3px 8px;
       border-radius: 999px;
@@ -284,7 +269,7 @@
 
     .note-title {
       margin: 0;
-      font-size: 1rem;
+      font-size: 0.98rem;
       font-weight: 600;
       line-height: 1.35;
       word-break: break-word;
@@ -292,7 +277,7 @@
 
     .note-meta {
       margin: 0;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       color: var(--text-muted);
     }
 
@@ -301,14 +286,14 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      padding: 10px 16px 14px;
+      padding: 8px 15px 13px;
     }
 
     .empty-state {
       text-align: center;
-      padding: 72px 20px;
+      padding: 64px 20px;
       color: var(--text-muted);
-      max-width: 460px;
+      max-width: 440px;
       margin: 0 auto;
     }
 
@@ -326,30 +311,30 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 10px 16px;
+      gap: 8px;
+      padding: 8px 12px;
       background: var(--bg-elevated);
       backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
-      z-index: 25;
+      z-index: 30;
     }
 
     .topbar-group {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
     }
 
     .note-title-input {
       background-color: var(--bg-card);
       border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 7px 11px;
-      font-size: 0.9rem;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.88rem;
       font-weight: 600;
-      min-width: 150px;
-      max-width: 230px;
+      min-width: 130px;
+      max-width: 220px;
     }
 
     .note-title-input:focus {
@@ -360,14 +345,15 @@
     .sync-status-badge {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 11px;
+      gap: 5px;
+      padding: 5px 10px;
       border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       font-weight: 600;
       border: 1px solid var(--border);
       background-color: var(--bg-card);
       color: var(--text-muted);
+      white-space: nowrap;
     }
 
     .sync-status-badge.syncing {
@@ -393,21 +379,22 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 8px 16px;
-      background-color: rgba(15, 18, 25, 0.94);
+      gap: 8px;
+      padding: 7px 12px;
+      background-color: rgba(15, 18, 25, 0.96);
       border-bottom: 1px solid var(--border);
       z-index: 25;
     }
 
     .tool-btn {
-      padding: 6px 11px;
-      border-radius: 9px;
+      padding: 6px 10px;
+      border-radius: 8px;
       border: 1px solid var(--border);
       background-color: var(--bg-card);
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
       transition: background-color 0.14s ease, border-color 0.14s ease;
     }
 
@@ -422,20 +409,21 @@
     }
 
     .select-control {
-      padding: 6px 10px;
-      border-radius: 9px;
+      padding: 6px 9px;
+      border-radius: 8px;
       border: 1px solid var(--border);
       background-color: var(--bg-card);
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
     }
 
     .color-swatch {
-      width: 24px;
-      height: 24px;
+      width: 22px;
+      height: 22px;
+      min-width: 22px;
       border-radius: 999px;
-      border: 2px solid rgba(255, 255, 255, 0.18);
+      border: 2px solid rgba(255, 255, 255, 0.22);
       cursor: pointer;
       padding: 0;
       transition: transform 0.12s ease;
@@ -450,27 +438,27 @@
     .page-nav {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      font-size: 0.82rem;
+      gap: 5px;
+      font-size: 0.8rem;
       color: var(--text-muted);
+      white-space: nowrap;
     }
 
+    /* Área de desplazamiento fluida */
     #canvas-scroll-area {
       flex: 1;
       width: 100%;
       overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
       background:
         radial-gradient(circle at 50% 0%, rgba(79, 124, 255, 0.08), transparent 55%),
         #090b0f;
-      padding: 24px;
+      padding: 18px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      touch-action: pan-x pan-y;
-    }
-
-    #canvas-scroll-area.palm-rejection-active {
-      touch-action: none;
+      touch-action: pan-x pan-y pinch-zoom;
     }
 
     #page-stage {
@@ -478,8 +466,9 @@
       flex-shrink: 0;
       background-color: #ffffff;
       box-shadow: var(--shadow-lg);
-      border-radius: 6px;
+      border-radius: 4px;
       overflow: hidden;
+      margin-bottom: 48px;
     }
 
     #page-stage canvas {
@@ -503,20 +492,85 @@
       touch-action: none;
     }
 
+    /* Cuando se puede scrollear con el dedo (Solo lápiz ON o herramienta Mano), el canvas deja pasar el toque al scroll */
+    #active-canvas.allow-touch-scroll {
+      touch-action: pan-x pan-y pinch-zoom;
+    }
+
     #toast {
       position: fixed;
-      bottom: 20px;
-      right: 20px;
+      bottom: 16px;
+      right: 16px;
+      left: 16px;
       max-width: 390px;
+      margin: 0 auto;
       background-color: #181d29;
       color: #f9fafb;
       border: 1px solid var(--border-strong);
       border-radius: 12px;
-      padding: 11px 15px;
-      font-size: 0.84rem;
+      padding: 10px 14px;
+      font-size: 0.82rem;
       font-weight: 500;
+      text-align: center;
       box-shadow: var(--shadow-lg);
       z-index: 9999;
+    }
+
+    /* Optimización compacta para pantallas de celular */
+    @media (max-width: 768px) {
+      .home-header {
+        padding: 12px 14px;
+      }
+      .brand-sub {
+        display: none;
+      }
+      .home-body {
+        padding: 14px;
+      }
+      .editor-topbar {
+        padding: 6px 8px;
+        gap: 6px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .editor-topbar::-webkit-scrollbar {
+        display: none;
+      }
+      .topbar-group {
+        flex-wrap: nowrap;
+        flex-shrink: 0;
+      }
+      .note-title-input {
+        min-width: 115px;
+        max-width: 150px;
+        padding: 5px 8px;
+        font-size: 0.84rem;
+      }
+      .btn {
+        padding: 6px 10px;
+        font-size: 0.8rem;
+      }
+      .toolbar {
+        padding: 6px 8px;
+        gap: 6px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .toolbar::-webkit-scrollbar {
+        display: none;
+      }
+      .tool-btn, .select-control {
+        padding: 6px 9px;
+        font-size: 0.78rem;
+      }
+      #canvas-scroll-area {
+        padding: 6px 4px 64px;
+      }
+      #page-stage {
+        border-radius: 2px;
+      }
     }
   </style>
 </head>
@@ -535,7 +589,7 @@
       <div class="header-actions">
         <button id="btn-sync-from-drive" class="btn" type="button">Traer de Drive</button>
         <button id="btn-upload-pdf" class="btn" type="button">Subir PDF</button>
-        <button id="btn-new-blank" class="btn btn-primary" type="button">+ Nueva Hoja A4</button>
+        <button id="btn-new-blank" class="btn btn-primary" type="button">+ Hoja A4</button>
         <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" class="hidden" />
       </div>
     </header>
@@ -562,25 +616,26 @@
       </div>
 
       <div class="topbar-group">
+        <button id="btn-save-drive" class="btn btn-success" type="button">Sincronizar Drive</button>
+        <button id="btn-add-page" class="btn" type="button">+ Página</button>
         <select id="paper-template-select" class="select-control" title="Estilo de papel A4">
-          <option value="blank">Papel liso</option>
+          <option value="blank">Liso</option>
           <option value="ruled">Rayado</option>
-          <option value="grid">Cuadriculado</option>
+          <option value="grid">Cuadrícula</option>
           <option value="dots">Puntos</option>
         </select>
         <button id="btn-toggle-orientation" class="btn" type="button">A4 Vertical</button>
-        <button id="btn-add-page" class="btn" type="button">+ Página</button>
         <button id="btn-export-pdf" class="btn" type="button">Descargar PDF</button>
-        <button id="btn-save-drive" class="btn btn-success" type="button">Sincronizar Drive</button>
       </div>
     </header>
 
     <div class="toolbar">
       <div class="topbar-group">
+        <button class="tool-btn" data-tool="hand" type="button" title="Mover y bajar por la hoja sin dibujar">✋ Mover</button>
         <button class="tool-btn active" data-tool="pen-pressure" type="button">Pluma</button>
         <button class="tool-btn" data-tool="pen-uniform" type="button">Bolígrafo</button>
-        <button class="tool-btn" data-tool="highlighter-free" type="button">Resaltador libre</button>
-        <button class="tool-btn" data-tool="highlighter-straight" type="button">Resaltador recto</button>
+        <button class="tool-btn" data-tool="highlighter-free" type="button">Resaltador</button>
+        <button class="tool-btn" data-tool="highlighter-straight" type="button">Recto</button>
         <button class="tool-btn" data-tool="eraser" type="button">Goma</button>
 
         <select id="stroke-size-select" class="select-control" title="Grosor del trazo">
@@ -680,7 +735,7 @@
     const toastEl = document.getElementById('toast');
 
     let toastTimer = null;
-    function showToast(message, duration = 3400) {
+    function showToast(message, duration = 3200) {
       toastEl.textContent = message;
       toastEl.classList.remove('hidden');
       clearTimeout(toastTimer);
@@ -692,6 +747,12 @@
     function setSyncStatus(mode, text) {
       syncStatusBadge.className = `sync-status-badge ${mode}`;
       syncStatusBadge.textContent = text;
+    }
+
+    function updateTouchScrollBehavior() {
+      // Si está activado Solo lápiz o la herramienta Mover, el dedo desplaza la hoja sin dibujar
+      const allowFingerScroll = state.palmOnly || state.tool === 'hand';
+      activeCanvas.classList.toggle('allow-touch-scroll', allowFingerScroll);
     }
 
     const STORAGE_KEY = 'trazo_notes_v2';
@@ -993,11 +1054,12 @@
       noteTitleInput.value = note.title || '';
       setSyncStatus(
         note.driveFileId ? 'synced' : 'local',
-        note.driveFileId ? 'Vinculado a Drive' : 'Solo local'
+        note.driveFileId ? 'Sincronizado' : 'Solo local'
       );
 
       homeView.classList.add('hidden');
       editorView.classList.remove('hidden');
+      updateTouchScrollBehavior();
 
       if (state.pdfDataUrl) {
         try {
@@ -1079,8 +1141,10 @@
       const logicalSize = getPageLogicalSize(pageData);
       const ratio = logicalSize.height / logicalSize.width;
 
-      const availableWidth = Math.max(250, scrollArea.clientWidth - 48);
-      const baseWidth = Math.min(availableWidth, 840);
+      const isMobile = window.innerWidth <= 768;
+      const horizontalMargin = isMobile ? 8 : 48;
+      const availableWidth = Math.max(280, scrollArea.clientWidth - horizontalMargin);
+      const baseWidth = Math.min(availableWidth, 860);
       const cssWidth = Math.round(baseWidth * state.zoom);
       const cssHeight = Math.round(cssWidth * ratio);
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -1226,7 +1290,7 @@
       saveNotesToStorage();
 
       if (note.driveFileId) {
-        setSyncStatus('syncing', 'Pendiente de Drive...');
+        setSyncStatus('syncing', 'Pendiente...');
         clearTimeout(state.autoSyncTimer);
         state.autoSyncTimer = setTimeout(() => {
           syncNoteToDrive(note, { silent: true });
@@ -1259,6 +1323,7 @@
     }
 
     activeCanvas.addEventListener('pointerdown', (e) => {
+      if (state.tool === 'hand') return;
       if (state.palmOnly && e.pointerType !== 'pen') return;
       e.preventDefault();
       activeCanvas.setPointerCapture(e.pointerId);
@@ -1280,7 +1345,7 @@
     });
 
     activeCanvas.addEventListener('pointermove', (e) => {
-      if (!state.isDrawing) return;
+      if (!state.isDrawing || state.tool === 'hand') return;
       if (state.palmOnly && e.pointerType !== 'pen') return;
       e.preventDefault();
 
@@ -1307,7 +1372,7 @@
         activeCanvas.releasePointerCapture(e.pointerId);
       }
 
-      if (state.tool !== 'eraser' && state.currentStroke && state.currentStroke.points.length > 0) {
+      if (state.tool !== 'eraser' && state.tool !== 'hand' && state.currentStroke && state.currentStroke.points.length > 0) {
         const note = getCurrentNote();
         if (note) {
           const pageData = note.pages[state.currentPageIndex];
@@ -1458,7 +1523,7 @@
     async function syncNoteToDrive(note, options = { silent: false }) {
       if (!note || state.isSyncing) return;
       state.isSyncing = true;
-      setSyncStatus('syncing', 'Sincronizando Drive...');
+      setSyncStatus('syncing', 'Sincronizando...');
 
       try {
         const pdfBlob = await buildAnnotatedPdfBlob(note);
@@ -1471,7 +1536,6 @@
         const fileName = safeTitle.toLowerCase().endsWith('.pdf') ? safeTitle : `${safeTitle}.pdf`;
 
         if (note.driveFileId) {
-          // Actualización directa sobre el archivo existente (PATCH)
           const patchRes = await fetch(
             `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(note.driveFileId)}?uploadType=media`,
             {
@@ -1530,16 +1594,16 @@
 
         note.updatedAt = new Date().toISOString();
         saveNotesToStorage();
-        setSyncStatus('synced', 'Sincronizado en Drive');
+        setSyncStatus('synced', 'Sincronizado');
         if (!options.silent) {
           showToast(`Guardado en Drive (${fileName})`);
         }
       } catch (err) {
         console.error('Error sincronizando con Drive:', err);
         driveAccessToken = null;
-        setSyncStatus('error', 'Error de sincronización');
+        setSyncStatus('error', 'Error Drive');
         if (!options.silent) {
-          showToast('No se pudo sincronizar con Drive. Verificá permisos o conexión.');
+          showToast('No se pudo sincronizar con Drive.');
         }
       } finally {
         state.isSyncing = false;
@@ -1710,6 +1774,7 @@
         document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         state.tool = btn.dataset.tool;
+        updateTouchScrollBehavior();
       });
     });
 
@@ -1737,12 +1802,12 @@
       state.palmOnly = !state.palmOnly;
       e.currentTarget.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
       e.currentTarget.classList.toggle('active', state.palmOnly);
-      scrollArea.classList.toggle('palm-rejection-active', state.palmOnly);
-      showToast(state.palmOnly ? 'Solo lápiz activado' : 'Táctil y lápiz habilitados');
+      updateTouchScrollBehavior();
+      showToast(state.palmOnly ? 'Solo lápiz activo (dedo desplaza)' : 'Táctil y lápiz habilitados');
     });
 
     document.getElementById('btn-zoom-in').addEventListener('click', async () => {
-      state.zoom = Math.min(2, Number((state.zoom + 0.15).toFixed(2)));
+      state.zoom = Math.min(2.2, Number((state.zoom + 0.15).toFixed(2)));
       btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
       await renderCurrentPage();
     });
