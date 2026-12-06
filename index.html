@@ -606,7 +606,7 @@
       </div>
 
       <div class="header-actions">
-        <button id="btn-sync-from-drive" class="btn" type="button">Traer de Drive</button>
+        <button id="btn-sync-from-drive" class="btn" type="button">↻ Actualizar todo</button>
         <button id="btn-upload-pdf" class="btn" type="button">Subir PDF</button>
         <button id="btn-new-blank" class="btn btn-primary" type="button">+ Hoja A4</button>
         <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" class="hidden" />
@@ -620,7 +620,7 @@
       <div id="notes-grid" class="notes-grid"></div>
       <div id="empty-state" class="empty-state hidden">
         <h3>Todavía no tenés notas aquí</h3>
-        <p>Creá una hoja A4, importá un PDF o traé documentos existentes desde tu carpeta de Google Drive.</p>
+        <p>Creá una hoja A4, importá un PDF o tocá Actualizar todo para traer tus documentos de Google Drive.</p>
       </div>
     </main>
   </section>
@@ -635,6 +635,7 @@
       </div>
 
       <div class="topbar-group">
+        <button id="btn-refresh-note" class="btn" type="button" title="Traer la última versión de esta nota desde Drive">↻ Actualizar</button>
         <button id="btn-save-drive" class="btn btn-success" type="button">Sincronizar Drive</button>
         <button id="btn-add-page" class="btn" type="button">+ Página</button>
         <select id="paper-template-select" class="select-control" title="Estilo de papel A4">
@@ -1702,7 +1703,7 @@
       clearCanvas(activeCvs);
     }
 
-    // --- GESTOS DE 2 DEDOS (ZOOM + DESPLAZAMIENTO) EN TODA EL ÁREA ---
+    // --- GESTOS DE 2 DEDOS (ZOOM + DESPLAZAMIENTO) ---
     function getTouchMetrics(touches) {
       const t0 = touches[0];
       const t1 = touches[1];
@@ -1854,7 +1855,7 @@
       }
     }
 
-    // --- GOOGLE DRIVE (100% MANUAL Y SIN DUPLICADOS) ---
+    // --- GOOGLE DRIVE (MANUAL, SIN CACHÉ Y BÚSQUEDA GLOBAL) ---
     function requestDriveToken(forceConsent = false) {
       return new Promise((resolve, reject) => {
         if (!window.google?.accounts?.oauth2) {
@@ -1880,7 +1881,7 @@
     async function driveFetch(url, options = {}, retried = false) {
       const token = driveAccessToken || (await requestDriveToken(false));
       const headers = { ...(options.headers || {}), Authorization: `Bearer ${token}` };
-      const res = await fetch(url, { ...options, headers });
+      const res = await fetch(url, { ...options, headers, cache: 'no-store' });
       if (res.status === 401 && !retried) {
         driveAccessToken = null;
         await requestDriveToken(true);
@@ -1912,11 +1913,10 @@
       return createdFolder.id;
     }
 
-    async function findExistingDriveFile(folderId, fileName) {
+    async function findExistingDriveFileGlobal(fileName) {
       const escapedName = fileName.replace(/'/g, "\\'");
-      const parentClause = folderId ? `'${folderId}' in parents and ` : '';
       const query = encodeURIComponent(
-        `${parentClause}name = '${escapedName}' and mimeType = 'application/pdf' and trashed = false`
+        `name = '${escapedName}' and mimeType = 'application/pdf' and trashed = false`
       );
       const res = await driveFetch(
         `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc&pageSize=1`
@@ -1936,10 +1936,9 @@
         const pdfBlob = await buildAnnotatedPdfBlob(note);
         const safeTitle = (note.title || 'nota-trazo').trim() || 'nota-trazo';
         const fileName = safeTitle.toLowerCase().endsWith('.pdf') ? safeTitle : `${safeTitle}.pdf`;
-        const folderId = await getOrCreateDriveFolder();
 
         if (!note.driveFileId) {
-          const existing = await findExistingDriveFile(folderId, fileName);
+          const existing = await findExistingDriveFileGlobal(fileName);
           if (existing && existing.id) {
             note.driveFileId = existing.id;
             persistDriveIdForNote(note.id, existing.id);
@@ -1970,6 +1969,7 @@
         }
 
         if (!note.driveFileId) {
+          const folderId = await getOrCreateDriveFolder();
           const metadata = { name: fileName, mimeType: 'application/pdf' };
           if (folderId) metadata.parents = [folderId];
 
@@ -2005,24 +2005,89 @@
       }
     }
 
-    async function bringPdfsFromDrive() {
+    // Actualiza la nota abierta actualmente desde Google Drive
+    async function refreshCurrentNoteFromDrive() {
+      const note = getCurrentNote();
+      if (!note || state.isSyncing) return;
+
+      state.isSyncing = true;
+      setSyncStatus('syncing', 'Actualizando...');
+      showToast('Descargando última versión desde Drive...');
+
       try {
-        showToast('Buscando PDFs en Google Drive...');
-        const folderId = await getOrCreateDriveFolder();
-        const parentClause = folderId ? `'${folderId}' in parents and ` : '';
-        const q = encodeURIComponent(
-          `${parentClause}mimeType = 'application/pdf' and trashed = false`
+        let fileId = note.driveFileId;
+        if (!fileId) {
+          const safeTitle = (note.title || '').trim();
+          const fileName = safeTitle.toLowerCase().endsWith('.pdf') ? safeTitle : `${safeTitle}.pdf`;
+          const found = await findExistingDriveFileGlobal(fileName);
+          if (found && found.id) {
+            fileId = found.id;
+            note.driveFileId = fileId;
+            persistDriveIdForNote(note.id, fileId);
+          }
+        }
+
+        if (!fileId) {
+          setSyncStatus('local', 'Solo local');
+          showToast('Esta nota todavía no existe en Google Drive.');
+          return;
+        }
+
+        const dlRes = await driveFetch(
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`
         );
+        if (!dlRes.ok) throw new Error(`Descarga falló (${dlRes.status})`);
+
+        const blob = await dlRes.blob();
+        const dataUrl = await blobToDataUrl(blob);
+        const parsed = await parsePdfIntoNoteData(dataUrl);
+
+        note.pages = parsed.pages;
+        note.pdfDataUrl = parsed.pdfDataUrl;
+        note.paperTemplate = parsed.paperTemplate;
+        note.updatedAt = new Date().toISOString();
+        await saveNoteToDb(note);
+
+        await releaseCurrentPdf();
+        state.pdfDataUrl = note.pdfDataUrl;
+        state.paperTemplate = note.paperTemplate;
+        paperTemplateSelect.value = state.paperTemplate;
+
+        if (state.pdfDataUrl) {
+          const pdfjs = await ensurePdfJs();
+          const bytes = dataUrlToUint8Array(state.pdfDataUrl);
+          state.pdfDoc = await pdfjs.getDocument({ data: bytes.slice(0), disableWorker: true }).promise;
+        }
+
+        await renderAllPages();
+        setSyncStatus('synced', 'Actualizado');
+        showToast('Nota actualizada desde Google Drive');
+      } catch (err) {
+        console.error('Error actualizando nota:', err);
+        setSyncStatus('error', 'Error Drive');
+        showToast('No se pudo actualizar esta nota desde Drive.');
+      } finally {
+        state.isSyncing = false;
+      }
+    }
+
+    // Búsqueda global de todos los PDFs de Trazo en Google Drive
+    async function bringPdfsFromDrive() {
+      if (state.isSyncing) return;
+      state.isSyncing = true;
+      try {
+        showToast('Actualizando todos los archivos desde Drive...');
+        const q = encodeURIComponent(`mimeType = 'application/pdf' and trashed = false`);
 
         const listRes = await driveFetch(
-          `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=20`
+          `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc&pageSize=40`
         );
         if (!listRes.ok) throw new Error(`Error al listar archivos (${listRes.status})`);
 
         const data = await listRes.json();
         const files = data.files || [];
         if (!files.length) {
-          showToast(`No se encontraron PDFs en "${DRIVE_FOLDER_NAME}"`);
+          showToast('No se encontraron PDFs de Trazo en Google Drive');
           return;
         }
 
@@ -2030,50 +2095,56 @@
         let updatedCount = 0;
 
         for (const f of files) {
-          const existing = state.notes.find((n) => n.driveFileId === f.id);
-          const driveTime = f.modifiedTime ? new Date(f.modifiedTime).getTime() : 0;
-          const localTime = existing ? new Date(existing.updatedAt).getTime() : 0;
+          try {
+            const title = (f.name || 'PDF de Drive').replace(/\.pdf$/i, '').trim();
+            const existing = state.notes.find(
+              (n) =>
+                n.driveFileId === f.id ||
+                (n.title || '').trim().toLowerCase() === title.toLowerCase()
+            );
 
-          if (existing && driveTime <= localTime + 2000) continue;
+            const dlRes = await driveFetch(
+              `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`
+            );
+            if (!dlRes.ok) continue;
 
-          const dlRes = await driveFetch(
-            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`
-          );
-          if (!dlRes.ok) continue;
+            const blob = await dlRes.blob();
+            const dataUrl = await blobToDataUrl(blob);
+            const parsed = await parsePdfIntoNoteData(dataUrl);
 
-          const blob = await dlRes.blob();
-          const dataUrl = await blobToDataUrl(blob);
-          const parsed = await parsePdfIntoNoteData(dataUrl);
-          const title = (f.name || 'PDF de Drive').replace(/\.pdf$/i, '');
-
-          if (existing) {
-            existing.title = title;
-            existing.pages = parsed.pages;
-            existing.pdfDataUrl = parsed.pdfDataUrl;
-            existing.paperTemplate = parsed.paperTemplate;
-            existing.updatedAt = f.modifiedTime || new Date().toISOString();
-            await saveNoteToDb(existing);
-            updatedCount++;
-          } else {
-            await createNewNote(title, parsed.pages, parsed.pdfDataUrl, f.id, parsed.paperTemplate);
-            importedCount++;
+            if (existing) {
+              existing.title = title;
+              existing.driveFileId = f.id;
+              existing.pages = parsed.pages;
+              existing.pdfDataUrl = parsed.pdfDataUrl;
+              existing.paperTemplate = parsed.paperTemplate;
+              existing.updatedAt = f.modifiedTime || new Date().toISOString();
+              persistDriveIdForNote(existing.id, f.id);
+              await saveNoteToDb(existing);
+              updatedCount++;
+            } else {
+              await createNewNote(title, parsed.pages, parsed.pdfDataUrl, f.id, parsed.paperTemplate);
+              importedCount++;
+            }
+          } catch (fileErr) {
+            console.warn(`Error procesando ${f.name}:`, fileErr);
           }
         }
 
+        state.notes.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
         renderNotesGrid();
-        if (importedCount > 0 || updatedCount > 0) {
-          showToast(`Drive listo: ${importedCount} nuevo(s), ${updatedCount} actualizado(s)`);
-        } else {
-          showToast('Tus archivos ya están al día con Drive');
-        }
+        showToast(`Actualizado: ${importedCount} nuevo(s), ${updatedCount} actualizado(s)`);
       } catch (err) {
         console.error(err);
         showToast('No se pudieron traer archivos desde Drive');
+      } finally {
+        state.isSyncing = false;
       }
     }
 
     // --- EVENTOS DE INTERFAZ ---
     document.getElementById('btn-sync-from-drive').addEventListener('click', bringPdfsFromDrive);
+    document.getElementById('btn-refresh-note').addEventListener('click', refreshCurrentNoteFromDrive);
 
     document.getElementById('btn-new-blank').addEventListener('click', async () => {
       const note = await createNewNote('Nota A4', [createBlankPage('portrait')], null, null, 'blank');
