@@ -492,7 +492,6 @@
       touch-action: none;
     }
 
-    /* Cuando se puede scrollear con el dedo (Solo lápiz ON o herramienta Mano), el canvas deja pasar el toque al scroll */
     #active-canvas.allow-touch-scroll {
       touch-action: pan-x pan-y pinch-zoom;
     }
@@ -516,7 +515,6 @@
       z-index: 9999;
     }
 
-    /* Optimización compacta para pantallas de celular */
     @media (max-width: 768px) {
       .home-header {
         padding: 12px 14px;
@@ -750,15 +748,36 @@
     }
 
     function updateTouchScrollBehavior() {
-      // Si está activado Solo lápiz o la herramienta Mover, el dedo desplaza la hoja sin dibujar
       const allowFingerScroll = state.palmOnly || state.tool === 'hand';
       activeCanvas.classList.toggle('allow-touch-scroll', allowFingerScroll);
     }
 
     const STORAGE_KEY = 'trazo_notes_v2';
     const LEGACY_STORAGE_KEY = 'trazo_notes_v1';
+    const DRIVE_IDS_KEY = 'trazo_drive_ids_v1';
+
+    function loadDriveIdMap() {
+      try {
+        const raw = localStorage.getItem(DRIVE_IDS_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (err) {
+        return {};
+      }
+    }
+
+    function persistDriveIdForNote(noteId, driveFileId) {
+      if (!noteId || !driveFileId) return;
+      try {
+        const map = loadDriveIdMap();
+        map[noteId] = driveFileId;
+        localStorage.setItem(DRIVE_IDS_KEY, JSON.stringify(map));
+      } catch (err) {
+        console.warn('No se pudo guardar el ID de Drive aparte:', err);
+      }
+    }
 
     function loadNotesFromStorage() {
+      const driveIdMap = loadDriveIdMap();
       try {
         let raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) {
@@ -770,7 +789,7 @@
             state.notes = parsed.map((n) => ({
               ...n,
               paperTemplate: n.paperTemplate || 'blank',
-              driveFileId: n.driveFileId || null,
+              driveFileId: n.driveFileId || driveIdMap[n.id] || null,
               pages: Array.isArray(n.pages) && n.pages.length
                 ? n.pages.map((p) => ({
                     orientation: p.orientation || 'portrait',
@@ -788,10 +807,15 @@
     }
 
     function saveNotesToStorage() {
+      state.notes.forEach((n) => {
+        if (n.driveFileId) {
+          persistDriveIdForNote(n.id, n.driveFileId);
+        }
+      });
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state.notes));
       } catch (err) {
-        console.warn('No se pudo persistir en localStorage:', err);
+        console.warn('No se pudo persistir todas las notas en localStorage:', err);
       }
     }
 
@@ -816,6 +840,9 @@
         pdfDataUrl,
         pages
       };
+      if (driveFileId) {
+        persistDriveIdForNote(note.id, driveFileId);
+      }
       state.notes.unshift(note);
       saveNotesToStorage();
       renderNotesGrid();
@@ -1520,6 +1547,21 @@
       return createdFolder.id;
     }
 
+    async function findExistingDriveFile(token, folderId, fileName) {
+      const escapedName = fileName.replace(/'/g, "\\'");
+      const parentClause = folderId ? `'${folderId}' in parents and ` : '';
+      const query = encodeURIComponent(
+        `${parentClause}name = '${escapedName}' and mimeType = 'application/pdf' and trashed = false`
+      );
+      const res = await fetch(
+        `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc&pageSize=1`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data.files && data.files.length > 0 ? data.files[0] : null;
+    }
+
     async function syncNoteToDrive(note, options = { silent: false }) {
       if (!note || state.isSyncing) return;
       state.isSyncing = true;
@@ -1534,6 +1576,15 @@
 
         const safeTitle = (note.title || 'nota-trazo').trim() || 'nota-trazo';
         const fileName = safeTitle.toLowerCase().endsWith('.pdf') ? safeTitle : `${safeTitle}.pdf`;
+        const folderId = await getOrCreateDriveFolder(token);
+
+        if (!note.driveFileId) {
+          const existing = await findExistingDriveFile(token, folderId, fileName);
+          if (existing && existing.id) {
+            note.driveFileId = existing.id;
+            persistDriveIdForNote(note.id, existing.id);
+          }
+        }
 
         if (note.driveFileId) {
           const patchRes = await fetch(
@@ -1548,20 +1599,23 @@
             }
           );
 
-          if (!patchRes.ok) {
+          if (patchRes.status === 404) {
+            note.driveFileId = null;
+          } else if (!patchRes.ok) {
             throw new Error(`PATCH falló (${patchRes.status})`);
+          } else {
+            await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(note.driveFileId)}`, {
+              method: 'PATCH',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({ name: fileName })
+            });
           }
+        }
 
-          await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(note.driveFileId)}`, {
-            method: 'PATCH',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ name: fileName })
-          });
-        } else {
-          const folderId = await getOrCreateDriveFolder(token);
+        if (!note.driveFileId) {
           const metadata = {
             name: fileName,
             mimeType: 'application/pdf'
@@ -1590,13 +1644,14 @@
 
           const createdFile = await uploadRes.json();
           note.driveFileId = createdFile.id;
+          persistDriveIdForNote(note.id, createdFile.id);
         }
 
         note.updatedAt = new Date().toISOString();
         saveNotesToStorage();
         setSyncStatus('synced', 'Sincronizado');
         if (!options.silent) {
-          showToast(`Guardado en Drive (${fileName})`);
+          showToast(`Actualizado en Drive (${fileName})`);
         }
       } catch (err) {
         console.error('Error sincronizando con Drive:', err);
