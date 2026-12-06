@@ -492,7 +492,8 @@
       touch-action: none;
     }
 
-    #active-canvas.allow-touch-scroll {
+    /* Con Solo lápiz activo, dejamos pasar el desplazamiento táctil de dedos/palma */
+    #active-canvas.palm-only-canvas {
       touch-action: pan-x pan-y pinch-zoom;
     }
 
@@ -580,7 +581,7 @@
         <div class="brand-mark">T</div>
         <div>
           <h1 class="brand-title">Trazo</h1>
-          <p class="brand-sub">Estudio visual de notas y PDFs con sincronización continua en Google Drive</p>
+          <p class="brand-sub">Estudio visual de notas y PDFs con sincronización manual a Google Drive</p>
         </div>
       </div>
 
@@ -629,7 +630,6 @@
 
     <div class="toolbar">
       <div class="topbar-group">
-        <button class="tool-btn" data-tool="hand" type="button" title="Mover y bajar por la hoja sin dibujar">✋ Mover</button>
         <button class="tool-btn active" data-tool="pen-pressure" type="button">Pluma</button>
         <button class="tool-btn" data-tool="pen-uniform" type="button">Bolígrafo</button>
         <button class="tool-btn" data-tool="highlighter-free" type="button">Resaltador</button>
@@ -688,7 +688,6 @@
 
     const A4_WIDTH = 595.28;
     const A4_HEIGHT = 841.89;
-    const AUTO_SYNC_DELAY_MS = 2500;
 
     const state = {
       notes: [],
@@ -703,9 +702,10 @@
       pdfDoc: null,
       pdfDataUrl: null,
       isDrawing: false,
+      activePointerId: null,
       currentStroke: null,
-      autoSyncTimer: null,
-      isSyncing: false
+      isSyncing: false,
+      renderGeneration: 0
     };
 
     const libCache = {
@@ -733,7 +733,7 @@
     const toastEl = document.getElementById('toast');
 
     let toastTimer = null;
-    function showToast(message, duration = 3200) {
+    function showToast(message, duration = 3000) {
       toastEl.textContent = message;
       toastEl.classList.remove('hidden');
       clearTimeout(toastTimer);
@@ -747,9 +747,8 @@
       syncStatusBadge.textContent = text;
     }
 
-    function updateTouchScrollBehavior() {
-      const allowFingerScroll = state.palmOnly || state.tool === 'hand';
-      activeCanvas.classList.toggle('allow-touch-scroll', allowFingerScroll);
+    function updatePalmModeUi() {
+      activeCanvas.classList.toggle('palm-only-canvas', state.palmOnly);
     }
 
     const STORAGE_KEY = 'trazo_notes_v2';
@@ -815,7 +814,7 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state.notes));
       } catch (err) {
-        console.warn('No se pudo persistir todas las notas en localStorage:', err);
+        console.warn('No se pudo persistir en localStorage:', err);
       }
     }
 
@@ -851,8 +850,8 @@
 
     function generateNoteThumbnail(note) {
       const thumbCanvas = document.createElement('canvas');
-      thumbCanvas.width = 180;
-      thumbCanvas.height = 240;
+      thumbCanvas.width = 160;
+      thumbCanvas.height = 213;
       const ctx = thumbCanvas.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, thumbCanvas.width, thumbCanvas.height);
@@ -1068,7 +1067,6 @@
       const note = state.notes.find((n) => n.id === noteId);
       if (!note) return;
 
-      clearTimeout(state.autoSyncTimer);
       state.currentNoteId = note.id;
       state.currentPageIndex = 0;
       state.zoom = 1;
@@ -1081,12 +1079,12 @@
       noteTitleInput.value = note.title || '';
       setSyncStatus(
         note.driveFileId ? 'synced' : 'local',
-        note.driveFileId ? 'Sincronizado' : 'Solo local'
+        note.driveFileId ? 'Vinculado a Drive' : 'Solo local'
       );
 
       homeView.classList.add('hidden');
       editorView.classList.remove('hidden');
-      updateTouchScrollBehavior();
+      updatePalmModeUi();
 
       if (state.pdfDataUrl) {
         try {
@@ -1159,6 +1157,8 @@
       const note = getCurrentNote();
       if (!note) return;
 
+      const gen = ++state.renderGeneration;
+
       if (state.currentPageIndex < 0) state.currentPageIndex = 0;
       if (state.currentPageIndex >= note.pages.length) {
         state.currentPageIndex = note.pages.length - 1;
@@ -1174,7 +1174,7 @@
       const baseWidth = Math.min(availableWidth, 860);
       const cssWidth = Math.round(baseWidth * state.zoom);
       const cssHeight = Math.round(cssWidth * ratio);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
       pageStage.style.width = `${cssWidth}px`;
       pageStage.style.height = `${cssHeight}px`;
@@ -1194,10 +1194,12 @@
 
       if (state.pdfDoc && state.currentPageIndex + 1 <= state.pdfDoc.numPages) {
         const pdfPage = await state.pdfDoc.getPage(state.currentPageIndex + 1);
+        if (gen !== state.renderGeneration) return;
         const unscaledViewport = pdfPage.getViewport({ scale: 1 });
         const scale = pdfCanvas.width / unscaledViewport.width;
         const viewport = pdfPage.getViewport({ scale });
         await pdfPage.render({ canvasContext: pdfCtx, viewport }).promise;
+        if (gen !== state.renderGeneration) return;
       } else {
         pdfCtx.save();
         pdfCtx.scale(dpr, dpr);
@@ -1298,7 +1300,7 @@
     }
 
     function clearActiveCanvas() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const ctx = activeCanvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, activeCanvas.clientWidth, activeCanvas.clientHeight);
@@ -1312,19 +1314,10 @@
       return { x, y, pressure };
     }
 
-    function markNoteModifiedAndScheduleSync(note) {
+    function markNoteLocallyModified(note) {
       note.updatedAt = new Date().toISOString();
       saveNotesToStorage();
-
-      if (note.driveFileId) {
-        setSyncStatus('syncing', 'Pendiente...');
-        clearTimeout(state.autoSyncTimer);
-        state.autoSyncTimer = setTimeout(() => {
-          syncNoteToDrive(note, { silent: true });
-        }, AUTO_SYNC_DELAY_MS);
-      } else {
-        setSyncStatus('local', 'Cambios locales');
-      }
+      setSyncStatus('local', note.driveFileId ? 'Cambios sin subir' : 'Solo local');
     }
 
     function eraseAtPoint(normPt) {
@@ -1343,26 +1336,28 @@
       });
 
       if (pageData.strokes.length !== before) {
-        markNoteModifiedAndScheduleSync(note);
-        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        markNoteLocallyModified(note);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
         redrawStrokesCanvas(pageData, strokesCanvas.clientWidth, strokesCanvas.clientHeight, dpr);
       }
     }
 
     activeCanvas.addEventListener('pointerdown', (e) => {
-      if (state.tool === 'hand') return;
       if (state.palmOnly && e.pointerType !== 'pen') return;
-      e.preventDefault();
-      activeCanvas.setPointerCapture(e.pointerId);
+      if (state.isDrawing) return;
+
+      state.isDrawing = true;
+      state.activePointerId = e.pointerId;
+      try {
+        activeCanvas.setPointerCapture(e.pointerId);
+      } catch (_) {}
 
       const pt = getNormalizedPoint(e);
       if (state.tool === 'eraser') {
-        state.isDrawing = true;
         eraseAtPoint(pt);
         return;
       }
 
-      state.isDrawing = true;
       state.currentStroke = {
         tool: state.tool,
         color: state.color,
@@ -1372,9 +1367,8 @@
     });
 
     activeCanvas.addEventListener('pointermove', (e) => {
-      if (!state.isDrawing || state.tool === 'hand') return;
+      if (!state.isDrawing || e.pointerId !== state.activePointerId) return;
       if (state.palmOnly && e.pointerType !== 'pen') return;
-      e.preventDefault();
 
       const pt = getNormalizedPoint(e);
       if (state.tool === 'eraser') {
@@ -1386,7 +1380,7 @@
       state.currentStroke.points.push(pt);
 
       clearActiveCanvas();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const ctx = activeCanvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawSingleStroke(ctx, state.currentStroke, activeCanvas.clientWidth, activeCanvas.clientHeight);
@@ -1394,18 +1388,25 @@
 
     function finishStroke(e) {
       if (!state.isDrawing) return;
-      state.isDrawing = false;
-      if (activeCanvas.hasPointerCapture(e.pointerId)) {
-        activeCanvas.releasePointerCapture(e.pointerId);
-      }
+      if (e && e.pointerId !== undefined && e.pointerId !== state.activePointerId) return;
 
-      if (state.tool !== 'eraser' && state.tool !== 'hand' && state.currentStroke && state.currentStroke.points.length > 0) {
+      state.isDrawing = false;
+      if (state.activePointerId !== null) {
+        try {
+          if (activeCanvas.hasPointerCapture(state.activePointerId)) {
+            activeCanvas.releasePointerCapture(state.activePointerId);
+          }
+        } catch (_) {}
+      }
+      state.activePointerId = null;
+
+      if (state.tool !== 'eraser' && state.currentStroke && state.currentStroke.points.length > 0) {
         const note = getCurrentNote();
         if (note) {
           const pageData = note.pages[state.currentPageIndex];
           pageData.strokes.push(state.currentStroke);
-          markNoteModifiedAndScheduleSync(note);
-          const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+          markNoteLocallyModified(note);
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
           redrawStrokesCanvas(pageData, strokesCanvas.clientWidth, strokesCanvas.clientHeight, dpr);
         }
       }
@@ -1442,7 +1443,7 @@
         }
 
         const { width, height } = pdfPage.getSize();
-        const renderScale = 2;
+        const renderScale = 1.5;
         const overlayCanvas = document.createElement('canvas');
         overlayCanvas.width = Math.round(width * renderScale);
         overlayCanvas.height = Math.round(height * renderScale);
@@ -1562,17 +1563,15 @@
       return data.files && data.files.length > 0 ? data.files[0] : null;
     }
 
-    async function syncNoteToDrive(note, options = { silent: false }) {
+    async function syncNoteToDriveManual(note) {
       if (!note || state.isSyncing) return;
       state.isSyncing = true;
       setSyncStatus('syncing', 'Sincronizando...');
+      showToast('Sincronizando con Google Drive...');
 
       try {
         const pdfBlob = await buildAnnotatedPdfBlob(note);
-        let token = driveAccessToken;
-        if (!token) {
-          token = await requestDriveToken(!options.silent);
-        }
+        const token = driveAccessToken || (await requestDriveToken(true));
 
         const safeTitle = (note.title || 'nota-trazo').trim() || 'nota-trazo';
         const fileName = safeTitle.toLowerCase().endsWith('.pdf') ? safeTitle : `${safeTitle}.pdf`;
@@ -1650,16 +1649,12 @@
         note.updatedAt = new Date().toISOString();
         saveNotesToStorage();
         setSyncStatus('synced', 'Sincronizado');
-        if (!options.silent) {
-          showToast(`Actualizado en Drive (${fileName})`);
-        }
+        showToast(`Actualizado en Drive (${fileName})`);
       } catch (err) {
         console.error('Error sincronizando con Drive:', err);
         driveAccessToken = null;
         setSyncStatus('error', 'Error Drive');
-        if (!options.silent) {
-          showToast('No se pudo sincronizar con Drive.');
-        }
+        showToast('No se pudo sincronizar con Drive.');
       } finally {
         state.isSyncing = false;
       }
@@ -1758,7 +1753,7 @@
     });
 
     document.getElementById('btn-back-home').addEventListener('click', () => {
-      clearTimeout(state.autoSyncTimer);
+      state.renderGeneration++;
       state.currentNoteId = null;
       state.pdfDoc = null;
       renderNotesGrid();
@@ -1770,7 +1765,7 @@
       const note = getCurrentNote();
       if (!note) return;
       note.title = noteTitleInput.value;
-      markNoteModifiedAndScheduleSync(note);
+      markNoteLocallyModified(note);
     });
 
     paperTemplateSelect.addEventListener('change', async (e) => {
@@ -1778,7 +1773,7 @@
       if (!note) return;
       note.paperTemplate = e.target.value;
       state.paperTemplate = e.target.value;
-      markNoteModifiedAndScheduleSync(note);
+      markNoteLocallyModified(note);
       await renderCurrentPage();
     });
 
@@ -1795,7 +1790,7 @@
         return;
       }
       pageData.orientation = pageData.orientation === 'landscape' ? 'portrait' : 'landscape';
-      markNoteModifiedAndScheduleSync(note);
+      markNoteLocallyModified(note);
       await renderCurrentPage();
     });
 
@@ -1805,7 +1800,7 @@
       const currentOrient = note.pages[state.currentPageIndex]?.orientation || 'portrait';
       note.pages.push(createBlankPage(currentOrient));
       state.currentPageIndex = note.pages.length - 1;
-      markNoteModifiedAndScheduleSync(note);
+      markNoteLocallyModified(note);
       await renderCurrentPage();
     });
 
@@ -1829,7 +1824,6 @@
         document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         state.tool = btn.dataset.tool;
-        updateTouchScrollBehavior();
       });
     });
 
@@ -1847,8 +1841,8 @@
       const pageData = note.pages[state.currentPageIndex];
       if (pageData.strokes.length > 0) {
         pageData.strokes.pop();
-        markNoteModifiedAndScheduleSync(note);
-        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        markNoteLocallyModified(note);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
         redrawStrokesCanvas(pageData, strokesCanvas.clientWidth, strokesCanvas.clientHeight, dpr);
       }
     });
@@ -1857,8 +1851,8 @@
       state.palmOnly = !state.palmOnly;
       e.currentTarget.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
       e.currentTarget.classList.toggle('active', state.palmOnly);
-      updateTouchScrollBehavior();
-      showToast(state.palmOnly ? 'Solo lápiz activo (dedo desplaza)' : 'Táctil y lápiz habilitados');
+      updatePalmModeUi();
+      showToast(state.palmOnly ? 'Solo lápiz activado (dedo desplaza)' : 'Táctil y lápiz habilitados');
     });
 
     document.getElementById('btn-zoom-in').addEventListener('click', async () => {
@@ -1884,13 +1878,16 @@
     document.getElementById('btn-save-drive').addEventListener('click', async () => {
       const note = getCurrentNote();
       if (!note) return;
-      clearTimeout(state.autoSyncTimer);
-      await syncNoteToDrive(note, { silent: false });
+      await syncNoteToDriveManual(note);
     });
 
+    let resizeTimer = null;
     window.addEventListener('resize', () => {
       if (!editorView.classList.contains('hidden')) {
-        renderCurrentPage();
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+          renderCurrentPage();
+        }, 120);
       }
     });
 
