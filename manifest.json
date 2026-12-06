@@ -1,1 +1,19 @@
-
+{
+  "name": "Trazo — Estudio de Notas y PDFs",
+  "short_name": "Trazo",
+  "description": "Notas minimalistas y anotación de PDFs con sincronización en Google Drive.",
+  "start_url": "/trazo-notas/",
+  "scope": "/trazo-notas/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c0e13",
+  "theme_color": "#0c0e13",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/matiassanso/trazo-notas/principal/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
