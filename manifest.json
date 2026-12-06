@@ -10,7 +10,7 @@
   "theme_color": "#0c0e13",
   "icons": [
     {
-      "src": "https://raw.githubusercontent.com/matiassanso/trazo-notas/principal/icon-512.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
