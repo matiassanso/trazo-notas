@@ -489,13 +489,11 @@
       pointer-events: none;
     }
 
-    /* Con Solo lápiz OFF, 1 dedo mueve/sube/baja la página */
     .active-canvas {
       z-index: 3;
       touch-action: pan-x pan-y;
     }
 
-    /* Con Solo lápiz ON, bloqueamos el scroll de 1 dedo/palma */
     #editor-view.palm-strict .active-canvas {
       touch-action: none;
     }
@@ -601,7 +599,7 @@
         <div class="brand-mark">T</div>
         <div>
           <h1 class="brand-title">Trazo</h1>
-          <p class="brand-sub">Estudio visual de notas y PDFs con guardado local y sincronización manual</p>
+          <p class="brand-sub">Estudio visual de notas y PDFs con sincronización en carpeta Trazo PDFs</p>
         </div>
       </div>
 
@@ -620,7 +618,7 @@
       <div id="notes-grid" class="notes-grid"></div>
       <div id="empty-state" class="empty-state hidden">
         <h3>Todavía no tenés notas aquí</h3>
-        <p>Creá una hoja A4, importá un PDF o tocá Actualizar todo para traer tus documentos de Google Drive.</p>
+        <p>Creá una hoja A4, importá un PDF o tocá Actualizar todo para traer tus documentos de Trazo PDFs.</p>
       </div>
     </main>
   </section>
@@ -635,7 +633,7 @@
       </div>
 
       <div class="topbar-group">
-        <button id="btn-refresh-note" class="btn" type="button" title="Traer la última versión de esta nota desde Drive">↻ Actualizar</button>
+        <button id="btn-refresh-note" class="btn" type="button" title="Traer la última versión desde Trazo PDFs">↻ Actualizar</button>
         <button id="btn-save-drive" class="btn btn-success" type="button">Sincronizar Drive</button>
         <button id="btn-add-page" class="btn" type="button">+ Página</button>
         <select id="paper-template-select" class="select-control" title="Estilo de papel A4">
@@ -702,6 +700,7 @@
     const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
     const DRIVE_FOLDER_NAME = 'Trazo PDFs';
     let driveAccessToken = null;
+    let cachedFolderId = null;
 
     const A4_WIDTH = 595.28;
     const A4_HEIGHT = 841.89;
@@ -774,6 +773,15 @@
     function setSyncStatus(mode, text) {
       syncStatusBadge.className = `sync-status-badge ${mode}`;
       syncStatusBadge.textContent = text;
+    }
+
+    // Normaliza nombres para emparejar sin duplicar (ignora mayúsculas, espacios extra y .pdf)
+    function normalizeFileKey(name) {
+      return (name || '')
+        .replace(/\.pdf$/i, '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .toLowerCase();
     }
 
     // --- PERSISTENCIA ROBUSTA CON INDEXEDDB ---
@@ -1185,7 +1193,7 @@
         const dataUrl = await fileToDataUrl(file);
         const parsed = await parsePdfIntoNoteData(dataUrl);
 
-        const cleanTitle = file.name.replace(/\.pdf$/i, '') || 'Documento PDF';
+        const cleanTitle = file.name.replace(/\.pdf$/i, '').trim() || 'Documento PDF';
         const created = await createNewNote(
           cleanTitle,
           parsed.pages,
@@ -1314,7 +1322,6 @@
 
     function attachCanvasDrawingEvents(activeCvs, strokesCvs, pageIndex) {
       activeCvs.addEventListener('pointerdown', (e) => {
-        // El dedo (touch) NUNCA dibuja; solo lápiz óptico (pen) o mouse en PC
         if (e.pointerType === 'touch') return;
         if (state.palmOnly && e.pointerType !== 'pen') return;
         if (state.isPinching || state.isDrawing) return;
@@ -1855,7 +1862,7 @@
       }
     }
 
-    // --- GOOGLE DRIVE (MANUAL, SIN CACHÉ Y BÚSQUEDA GLOBAL) ---
+    // --- GOOGLE DRIVE: SOLO CARPETA "Trazo PDFs" Y SIN DUPLICADOS ---
     function requestDriveToken(forceConsent = false) {
       return new Promise((resolve, reject) => {
         if (!window.google?.accounts?.oauth2) {
@@ -1884,6 +1891,7 @@
       const res = await fetch(url, { ...options, headers, cache: 'no-store' });
       if (res.status === 401 && !retried) {
         driveAccessToken = null;
+        cachedFolderId = null;
         await requestDriveToken(true);
         return driveFetch(url, options, true);
       }
@@ -1891,13 +1899,20 @@
     }
 
     async function getOrCreateDriveFolder() {
+      if (cachedFolderId) return cachedFolderId;
+
       const query = encodeURIComponent(
         `name = '${DRIVE_FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`
       );
-      const searchRes = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name)`);
+      const searchRes = await driveFetch(
+        `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,createdTime)&orderBy=createdTime asc&pageSize=5`
+      );
       if (searchRes.ok) {
         const data = await searchRes.json();
-        if (data.files && data.files.length > 0) return data.files[0].id;
+        if (data.files && data.files.length > 0) {
+          cachedFolderId = data.files[0].id;
+          return cachedFolderId;
+        }
       }
 
       const createRes = await driveFetch('https://www.googleapis.com/drive/v3/files', {
@@ -1908,37 +1923,48 @@
           mimeType: 'application/vnd.google-apps.folder'
         })
       });
-      if (!createRes.ok) return null;
+      if (!createRes.ok) {
+        throw new Error(`No se pudo acceder a la carpeta "${DRIVE_FOLDER_NAME}"`);
+      }
       const createdFolder = await createRes.json();
-      return createdFolder.id;
+      cachedFolderId = createdFolder.id;
+      return cachedFolderId;
     }
 
-    async function findExistingDriveFileGlobal(fileName) {
-      const escapedName = fileName.replace(/'/g, "\\'");
-      const query = encodeURIComponent(
-        `name = '${escapedName}' and mimeType = 'application/pdf' and trashed = false`
+    async function listPdfsInTrazoFolder(folderId) {
+      const q = encodeURIComponent(
+        `'${folderId}' in parents and mimeType = 'application/pdf' and trashed = false`
       );
       const res = await driveFetch(
-        `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc&pageSize=1`
+        `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc&pageSize=100`
       );
-      if (!res.ok) return null;
+      if (!res.ok) throw new Error(`Error al listar archivos (${res.status})`);
       const data = await res.json();
-      return data.files && data.files.length > 0 ? data.files[0] : null;
+      return data.files || [];
+    }
+
+    async function findExistingDriveFileInFolder(folderId, fileName) {
+      const targetKey = normalizeFileKey(fileName);
+      if (!targetKey) return null;
+      const files = await listPdfsInTrazoFolder(folderId);
+      return files.find((f) => normalizeFileKey(f.name) === targetKey) || null;
     }
 
     async function syncNoteToDriveManual(note) {
       if (!note || state.isSyncing) return;
       state.isSyncing = true;
       setSyncStatus('syncing', 'Sincronizando...');
-      showToast('Sincronizando con Google Drive...');
+      showToast('Sincronizando con Trazo PDFs...');
 
       try {
         const pdfBlob = await buildAnnotatedPdfBlob(note);
         const safeTitle = (note.title || 'nota-trazo').trim() || 'nota-trazo';
         const fileName = safeTitle.toLowerCase().endsWith('.pdf') ? safeTitle : `${safeTitle}.pdf`;
+        const folderId = await getOrCreateDriveFolder();
 
+        // Si no tiene ID local, buscamos dentro de Trazo PDFs sin distinguir mayúsculas ni espacios
         if (!note.driveFileId) {
-          const existing = await findExistingDriveFileGlobal(fileName);
+          const existing = await findExistingDriveFileInFolder(folderId, fileName);
           if (existing && existing.id) {
             note.driveFileId = existing.id;
             persistDriveIdForNote(note.id, existing.id);
@@ -1957,9 +1983,25 @@
 
           if (patchRes.status === 404) {
             note.driveFileId = null;
+            const fallbackExisting = await findExistingDriveFileInFolder(folderId, fileName);
+            if (fallbackExisting && fallbackExisting.id) {
+              note.driveFileId = fallbackExisting.id;
+              persistDriveIdForNote(note.id, fallbackExisting.id);
+              const retryPatch = await driveFetch(
+                `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(note.driveFileId)}?uploadType=media`,
+                {
+                  method: 'PATCH',
+                  headers: { 'Content-Type': 'application/pdf' },
+                  body: pdfBlob
+                }
+              );
+              if (!retryPatch.ok) throw new Error(`PATCH falló (${retryPatch.status})`);
+            }
           } else if (!patchRes.ok) {
             throw new Error(`PATCH falló (${patchRes.status})`);
-          } else {
+          }
+
+          if (note.driveFileId) {
             await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(note.driveFileId)}`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
@@ -1969,9 +2011,11 @@
         }
 
         if (!note.driveFileId) {
-          const folderId = await getOrCreateDriveFolder();
-          const metadata = { name: fileName, mimeType: 'application/pdf' };
-          if (folderId) metadata.parents = [folderId];
+          const metadata = {
+            name: fileName,
+            mimeType: 'application/pdf',
+            parents: [folderId]
+          };
 
           const formData = new FormData();
           formData.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
@@ -1995,7 +2039,7 @@
         note.updatedAt = new Date().toISOString();
         await saveNoteToDb(note);
         setSyncStatus('synced', 'Sincronizado');
-        showToast(`Actualizado en Drive (${fileName})`);
+        showToast(`Actualizado en ${DRIVE_FOLDER_NAME} (${fileName})`);
       } catch (err) {
         console.error('Error sincronizando con Drive:', err);
         setSyncStatus('error', 'Error Drive');
@@ -2005,21 +2049,21 @@
       }
     }
 
-    // Actualiza la nota abierta actualmente desde Google Drive
+    // Actualiza la nota abierta actualmente desde la carpeta Trazo PDFs
     async function refreshCurrentNoteFromDrive() {
       const note = getCurrentNote();
       if (!note || state.isSyncing) return;
 
       state.isSyncing = true;
       setSyncStatus('syncing', 'Actualizando...');
-      showToast('Descargando última versión desde Drive...');
+      showToast(`Buscando última versión en ${DRIVE_FOLDER_NAME}...`);
 
       try {
+        const folderId = await getOrCreateDriveFolder();
         let fileId = note.driveFileId;
+
         if (!fileId) {
-          const safeTitle = (note.title || '').trim();
-          const fileName = safeTitle.toLowerCase().endsWith('.pdf') ? safeTitle : `${safeTitle}.pdf`;
-          const found = await findExistingDriveFileGlobal(fileName);
+          const found = await findExistingDriveFileInFolder(folderId, note.title || '');
           if (found && found.id) {
             fileId = found.id;
             note.driveFileId = fileId;
@@ -2029,7 +2073,7 @@
 
         if (!fileId) {
           setSyncStatus('local', 'Solo local');
-          showToast('Esta nota todavía no existe en Google Drive.');
+          showToast(`Esta nota todavía no existe en "${DRIVE_FOLDER_NAME}".`);
           return;
         }
 
@@ -2071,36 +2115,33 @@
       }
     }
 
-    // Búsqueda global de todos los PDFs de Trazo en Google Drive
+    // Actualiza todos los archivos buscando SOLO dentro de la carpeta Trazo PDFs
     async function bringPdfsFromDrive() {
       if (state.isSyncing) return;
       state.isSyncing = true;
       try {
-        showToast('Actualizando todos los archivos desde Drive...');
-        const q = encodeURIComponent(`mimeType = 'application/pdf' and trashed = false`);
+        showToast(`Actualizando desde "${DRIVE_FOLDER_NAME}"...`);
+        const folderId = await getOrCreateDriveFolder();
+        const files = await listPdfsInTrazoFolder(folderId);
 
-        const listRes = await driveFetch(
-          `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc&pageSize=40`
-        );
-        if (!listRes.ok) throw new Error(`Error al listar archivos (${listRes.status})`);
-
-        const data = await listRes.json();
-        const files = data.files || [];
         if (!files.length) {
-          showToast('No se encontraron PDFs de Trazo en Google Drive');
+          showToast(`No se encontraron PDFs en "${DRIVE_FOLDER_NAME}"`);
           return;
         }
 
         let importedCount = 0;
         let updatedCount = 0;
+        const processedKeys = new Set();
 
         for (const f of files) {
           try {
             const title = (f.name || 'PDF de Drive').replace(/\.pdf$/i, '').trim();
+            const fileKey = normalizeFileKey(title);
+            if (processedKeys.has(fileKey)) continue;
+            processedKeys.add(fileKey);
+
             const existing = state.notes.find(
-              (n) =>
-                n.driveFileId === f.id ||
-                (n.title || '').trim().toLowerCase() === title.toLowerCase()
+              (n) => n.driveFileId === f.id || normalizeFileKey(n.title) === fileKey
             );
 
             const dlRes = await driveFetch(
@@ -2136,7 +2177,7 @@
         showToast(`Actualizado: ${importedCount} nuevo(s), ${updatedCount} actualizado(s)`);
       } catch (err) {
         console.error(err);
-        showToast('No se pudieron traer archivos desde Drive');
+        showToast(`No se pudieron traer archivos desde "${DRIVE_FOLDER_NAME}"`);
       } finally {
         state.isSyncing = false;
       }
