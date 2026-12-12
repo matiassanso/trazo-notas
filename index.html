@@ -1,1749 +1,978 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Trazo — Estudio de Notas y PDFs</title>
-  <link rel="manifest" href="./manifest.json" />
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <style>
-    :root {
-      --bg-app: #0c0e13;
-      --bg-panel: rgba(21, 25, 34, 0.95);
-      --bg-card: #1a1f2b;
-      --bg-hover: #242b3b;
-      --border: #2c3446;
-      --text-main: #f3f4f6;
-      --text-muted: #9ca3af;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --success: #10b981;
-      --warning: #f59e0b;
-      --danger: #ef4444;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      background-color: var(--bg-app);
-      color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      overflow: hidden;
-    }
-
-    button, input, select {
-      font-family: inherit;
-      color: inherit;
-    }
-
-    .hidden { display: none !important; }
-
-    /* HOME */
-    #home-view {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      width: 100%;
-    }
-
-    .home-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 16px 20px;
-      background: var(--bg-panel);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .brand-title { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
-    .brand-sub { margin: 2px 0 0; font-size: 0.82rem; color: var(--text-muted); }
-
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 8px 13px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg-card);
-      font-size: 0.86rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease;
-    }
-
-    .btn:hover { background: var(--bg-hover); }
-    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .btn-primary:hover { background: var(--accent-hover); }
-    .btn-success { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
-    .btn-danger { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35); color: #fca5a5; }
-
-    .home-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 20px;
-    }
-
-    .notes-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-      gap: 16px;
-    }
-
-    .note-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 10px;
-      cursor: pointer;
-      transition: transform 0.12s ease, border-color 0.15s ease;
-    }
-
-    .note-card:hover { transform: translateY(-2px); border-color: #4b5563; }
-
-    .note-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-    .badge {
-      font-size: 0.7rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(59, 130, 246, 0.16);
-      color: #93c5fd;
-    }
-    .badge-drive { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
-    .badge-dirty { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
-
-    .note-title { margin: 0; font-size: 1rem; font-weight: 600; word-break: break-word; }
-    .note-meta { margin: 4px 0 0; font-size: 0.76rem; color: var(--text-muted); }
-
-    .note-card-footer {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-    }
-
-    .empty-state {
-      text-align: center;
-      padding: 64px 20px;
-      color: var(--text-muted);
-      max-width: 460px;
-      margin: 0 auto;
-    }
-
-    /* EDITOR */
-    #editor-view {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      width: 100%;
-    }
-
-    .editor-topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 8px 12px;
-      background: var(--bg-panel);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-      z-index: 20;
-    }
-
-    .topbar-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .note-title-input {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      min-width: 130px;
-      max-width: 220px;
-    }
-
-    .sync-pill {
-      font-size: 0.74rem;
-      font-weight: 700;
-      padding: 4px 9px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--bg-card);
-      color: var(--text-muted);
-    }
-    .sync-pill.synced { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
-    .sync-pill.dirty { background: rgba(245, 158, 11, 0.18); border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
-
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 7px 12px;
-      background: #12151d;
-      border-bottom: 1px solid var(--border);
-      z-index: 20;
-    }
-
-    .tool-btn, .tool-select {
-      padding: 6px 9px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg-card);
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .tool-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    .color-swatch {
-      width: 22px;
-      height: 22px;
-      border-radius: 999px;
-      border: 2px solid transparent;
-      cursor: pointer;
-      padding: 0;
-    }
-    .color-swatch.active { border-color: #fff; transform: scale(1.14); }
-
-    .page-nav {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-
-    #page-indicator {
-      cursor: pointer;
-      padding: 4px 7px;
-      border-radius: 6px;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      color: var(--text-main);
-      font-weight: 600;
-    }
-
-    /* SCROLL CONTINUO */
-    #canvas-scroll-area {
-      position: relative;
-      flex: 1;
-      width: 100%;
-      overflow: auto;
-      background: #090b0f;
-      padding: 16px 10px 48px;
-      touch-action: pan-x pan-y;
-    }
-
-    #canvas-scroll-area.palm-only {
-      touch-action: none;
-    }
-
-    #pages-stack {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 18px;
-      width: max-content;
-      min-width: 100%;
-    }
-
-    .page-stage {
-      position: relative;
-      flex-shrink: 0;
-      background: #ffffff;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
-      border-radius: 4px;
-      overflow: hidden;
-    }
-
-    .page-stage canvas {
-      position: absolute;
-      top: 0;
-      left: 0;
-      display: block;
-    }
-
-    .pdf-canvas { z-index: 1; pointer-events: none; }
-    .strokes-canvas { z-index: 2; pointer-events: none; }
-    .active-canvas { z-index: 3; touch-action: pan-x pan-y; }
-    #canvas-scroll-area.palm-only .active-canvas { touch-action: none; }
-
-    #toast {
-      position: fixed;
-      bottom: 18px;
-      right: 18px;
-      max-width: 380px;
-      background: #1f2937;
-      color: #f9fafb;
-      border: 1px solid #374151;
-      border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 0.84rem;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
-      z-index: 9999;
-    }
-
-    @media (max-width: 680px) {
-      .editor-topbar, .toolbar { padding: 6px 8px; gap: 5px; }
-      .btn { padding: 6px 9px; font-size: 0.78rem; }
-      .tool-btn, .tool-select { padding: 5px 7px; font-size: 0.75rem; }
-      #canvas-scroll-area { padding: 10px 4px 40px; }
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Trazo — Estudio de Notas y PDFs</title>
+<link rel="manifest" href="./manifest.json" />
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--bg-app:#0c0e13;--bg-panel:rgba(21,25,34,.95);--bg-card:#1a1f2b;--bg-hover:#242b3b;--border:#2c3446;--text-main:#f3f4f6;--text-muted:#9ca3af;--accent:#3b82f6;--accent-hover:#2563eb}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;height:100%;background:var(--bg-app);color:var(--text-main);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+button,input,select{font-family:inherit;color:inherit}
+:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
+.hidden{display:none!important}
+#home-view,#editor-view{display:flex;flex-direction:column;height:100%;width:100%}
+.home-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:var(--bg-panel);border-bottom:1px solid var(--border)}
+.brand-title{margin:0;font-size:1.35rem;font-weight:700}
+.brand-sub{margin:2px 0 0;font-size:.82rem;color:var(--text-muted)}
+.header-actions,.topbar-group{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 13px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);font-size:.86rem;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--bg-hover)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-success{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.45);color:#6ee7b7}
+.btn-danger{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.35);color:#fca5a5}
+.btn:disabled{opacity:.5;cursor:wait}
+.home-body{flex:1;overflow-y:auto;padding:20px}
+.search-input{width:100%;max-width:420px;margin-bottom:16px;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card)}
+.notes-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.note-card{background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;cursor:pointer}
+.note-card:hover{border-color:#4b5563}
+.note-badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.badge{font-size:.7rem;font-weight:700;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:rgba(59,130,246,.16);color:#93c5fd}
+.badge-drive{background:rgba(16,185,129,.16);color:#6ee7b7}
+.badge-dirty{background:rgba(245,158,11,.18);color:#fcd34d}
+.note-title{margin:0;font-size:1rem;font-weight:600;word-break:break-word}
+.note-meta{margin:4px 0 0;font-size:.76rem;color:var(--text-muted)}
+.note-card-footer{display:flex;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--border)}
+.empty-state{text-align:center;padding:64px 20px;color:var(--text-muted);max-width:460px;margin:0 auto}
+.editor-topbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:var(--bg-panel);border-bottom:1px solid var(--border);z-index:20}
+.note-title-input{background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:.9rem;font-weight:600;min-width:130px;max-width:220px}
+.sync-pill{font-size:.74rem;font-weight:700;padding:4px 9px;border-radius:999px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-muted)}
+.sync-pill.synced{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.45);color:#6ee7b7}
+.sync-pill.dirty{background:rgba(245,158,11,.18);border-color:rgba(245,158,11,.45);color:#fcd34d}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;background:#12151d;border-bottom:1px solid var(--border);z-index:20}
+.tool-btn,.tool-select{padding:6px 9px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card);font-size:.8rem;font-weight:600;cursor:pointer}
+.tool-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.color-swatch{width:22px;height:22px;border-radius:999px;border:2px solid transparent;cursor:pointer;padding:0}
+.color-swatch.active{border-color:#fff;transform:scale(1.14)}
+.page-nav{display:inline-flex;align-items:center;gap:5px;font-size:.8rem}
+#page-indicator{cursor:pointer;padding:4px 7px;border-radius:6px;background:var(--bg-card);border:1px solid var(--border);font-weight:600}
+#canvas-scroll-area{position:relative;flex:1;width:100%;overflow:auto;background:#090b0f;padding:16px 10px 48px;touch-action:pan-x pan-y}
+#canvas-scroll-area.palm-only{touch-action:none}
+#pages-stack{display:flex;flex-direction:column;align-items:center;gap:18px;width:max-content;min-width:100%}
+.page-stage{position:relative;flex-shrink:0;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.55);border-radius:4px;overflow:hidden}
+.page-stage canvas{position:absolute;top:0;left:0;display:block}
+.pdf-canvas,.strokes-canvas{pointer-events:none}
+.pdf-canvas{z-index:1}.strokes-canvas{z-index:2}
+.active-canvas{z-index:3;touch-action:pan-x pan-y}
+#canvas-scroll-area.palm-only .active-canvas{touch-action:none}
+#toast{position:fixed;bottom:18px;right:18px;max-width:380px;background:#1f2937;border:1px solid #374151;border-radius:10px;padding:10px 14px;font-size:.84rem;box-shadow:0 10px 25px rgba(0,0,0,.45);z-index:9999}
+@media(max-width:680px){.editor-topbar,.toolbar{padding:6px 8px;gap:5px}.btn{padding:6px 9px;font-size:.78rem}.tool-btn,.tool-select{padding:5px 7px;font-size:.75rem}#canvas-scroll-area{padding:10px 4px 40px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
 </head>
 <body>
-  <section id="home-view">
-    <header class="home-header">
-      <div>
-        <h1 class="brand-title">Trazo</h1>
-        <p class="brand-sub">Notas y PDFs editables · Sincronizado con Trazo PDFs</p>
-      </div>
-      <div class="header-actions">
-        <button id="btn-new-blank" class="btn btn-primary" type="button">+ Hoja A4</button>
-        <button id="btn-upload-pdf" class="btn" type="button">Subir PDF</button>
-        <button id="btn-refresh-all-drive" class="btn btn-success" type="button">↻ Actualizar todo</button>
-        <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" class="hidden" />
-      </div>
-    </header>
-    <main class="home-body">
-      <div id="notes-grid" class="notes-grid"></div>
-      <div id="empty-state" class="empty-state hidden">
-        <h2>Todavía no tenés notas</h2>
-        <p>Creá una hoja A4, subí un PDF o tocá <strong>↻ Actualizar todo</strong> para traer tus archivos de Drive.</p>
-      </div>
-    </main>
-  </section>
+<section id="home-view">
+  <header class="home-header">
+    <div>
+      <h1 class="brand-title">Trazo</h1>
+      <p class="brand-sub">Notas y PDFs editables · Sincronizado con Trazo PDFs</p>
+    </div>
+    <div class="header-actions">
+      <button id="btn-new-blank" class="btn btn-primary" type="button">+ Hoja A4</button>
+      <button id="btn-upload-pdf" class="btn" type="button">Subir PDF</button>
+      <button id="btn-refresh-all-drive" class="btn btn-success" type="button">↻ Actualizar todo</button>
+      <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" class="hidden" />
+    </div>
+  </header>
+  <main class="home-body">
+    <input id="search-input" class="search-input" type="search" placeholder="Buscar notas…" aria-label="Buscar notas" />
+    <div id="notes-grid" class="notes-grid"></div>
+    <div id="empty-state" class="empty-state hidden">
+      <h2>Todavía no tenés notas</h2>
+      <p>Creá una hoja A4, subí un PDF o tocá <strong>↻ Actualizar todo</strong> para traer tus archivos de Drive.</p>
+    </div>
+  </main>
+</section>
 
-  <section id="editor-view" class="hidden">
-    <header class="editor-topbar">
-      <div class="topbar-group">
-        <button id="btn-back-home" class="btn" type="button">← Notas</button>
-        <input id="note-title-input" class="note-title-input" type="text" placeholder="Título de la nota" />
-        <span id="sync-status-pill" class="sync-pill">Local</span>
-      </div>
-      <div class="topbar-group">
-        <button id="btn-add-page" class="btn" type="button">+ Pág.</button>
-        <button id="btn-export-pdf" class="btn" type="button">Descargar PDF</button>
-        <button id="btn-refresh-note-drive" class="btn" type="button">↻ Actualizar</button>
-        <button id="btn-save-drive" class="btn btn-success" type="button">Sincronizar Drive</button>
-      </div>
-    </header>
-
-    <div class="toolbar">
-      <div class="topbar-group">
-        <button class="tool-btn" data-tool="pen-pressure" type="button">Pluma</button>
-        <button class="tool-btn active" data-tool="pen-uniform" type="button">Bolígrafo</button>
-        <button class="tool-btn" data-tool="highlighter-free" type="button">Resalt. libre</button>
-        <button class="tool-btn" data-tool="highlighter-straight" type="button">Resalt. recto</button>
-        <button class="tool-btn" data-tool="eraser" type="button">Goma</button>
-      </div>
-
-      <div class="topbar-group">
-        <button class="color-swatch active" data-color="#111827" style="background:#111827;" title="Negro"></button>
-        <button class="color-swatch" data-color="#2563eb" style="background:#2563eb;" title="Azul"></button>
-        <button class="color-swatch" data-color="#dc2626" style="background:#dc2626;" title="Rojo"></button>
-        <button class="color-swatch" data-color="#16a34a" style="background:#16a34a;" title="Verde oscuro"></button>
-        <button class="color-swatch" data-color="#7c3aed" style="background:#7c3aed;" title="Violeta"></button>
-        <button class="color-swatch" data-color="#facc15" style="background:#facc15;" title="Amarillo"></button>
-        <button class="color-swatch" data-color="#4ade80" style="background:#4ade80;" title="Verde flúor"></button>
-      </div>
-
-      <div class="topbar-group">
-        <select id="select-width" class="tool-select" title="Grosor del trazo">
-          <option value="0.35">Micro</option>
-          <option value="0.55" selected>Extrafino</option>
-          <option value="0.78">Fino</option>
-          <option value="1">Medio</option>
-          <option value="1.45">Grueso</option>
-        </select>
-        <select id="select-paper" class="tool-select" title="Papel A4">
-          <option value="plain">Liso</option>
-          <option value="lined">Rayado</option>
-          <option value="grid">Cuadriculado</option>
-          <option value="dots">Puntos</option>
-        </select>
-        <button id="btn-undo" class="tool-btn" type="button">Deshacer</button>
-        <button id="btn-palm-mode" class="tool-btn" type="button">Solo lápiz: OFF</button>
-        <button id="btn-zoom-out" class="tool-btn" type="button">-</button>
-        <button id="btn-zoom-reset" class="tool-btn" type="button">100%</button>
-        <button id="btn-zoom-in" class="tool-btn" type="button">+</button>
-        <div class="page-nav">
-          <button id="btn-prev-page" class="tool-btn" type="button">‹</button>
-          <span id="page-indicator" title="Tocá para ir a una página">Pág. 1 / 1</span>
-          <button id="btn-next-page" class="tool-btn" type="button">›</button>
-        </div>
+<section id="editor-view" class="hidden">
+  <header class="editor-topbar">
+    <div class="topbar-group">
+      <button id="btn-back-home" class="btn" type="button">← Notas</button>
+      <input id="note-title-input" class="note-title-input" type="text" placeholder="Título de la nota" aria-label="Título" />
+      <span id="sync-status-pill" class="sync-pill">Local</span>
+    </div>
+    <div class="topbar-group">
+      <button id="btn-add-page" class="btn" type="button">+ Pág.</button>
+      <button id="btn-del-page" class="btn btn-danger" type="button">− Pág.</button>
+      <button id="btn-export-pdf" class="btn" type="button">Descargar PDF</button>
+      <button id="btn-refresh-note-drive" class="btn" type="button">↻ Actualizar</button>
+      <button id="btn-save-drive" class="btn btn-success" type="button">Sincronizar Drive</button>
+    </div>
+  </header>
+  <div class="toolbar">
+    <div class="topbar-group" role="toolbar" aria-label="Herramientas">
+      <button class="tool-btn" data-tool="pen-pressure" type="button" aria-pressed="false">Pluma</button>
+      <button class="tool-btn active" data-tool="pen-uniform" type="button" aria-pressed="true">Bolígrafo</button>
+      <button class="tool-btn" data-tool="highlighter-free" type="button" aria-pressed="false">Resalt. libre</button>
+      <button class="tool-btn" data-tool="highlighter-straight" type="button" aria-pressed="false">Resalt. recto</button>
+      <button class="tool-btn" data-tool="eraser" type="button" aria-pressed="false">Goma</button>
+    </div>
+    <div class="topbar-group" aria-label="Colores">
+      <button type="button" class="color-swatch active" data-color="#111827" style="background:#111827" aria-label="Negro"></button>
+      <button type="button" class="color-swatch" data-color="#2563eb" style="background:#2563eb" aria-label="Azul"></button>
+      <button type="button" class="color-swatch" data-color="#dc2626" style="background:#dc2626" aria-label="Rojo"></button>
+      <button type="button" class="color-swatch" data-color="#16a34a" style="background:#16a34a" aria-label="Verde oscuro"></button>
+      <button type="button" class="color-swatch" data-color="#7c3aed" style="background:#7c3aed" aria-label="Violeta"></button>
+      <button type="button" class="color-swatch" data-color="#facc15" style="background:#facc15" aria-label="Amarillo"></button>
+      <button type="button" class="color-swatch" data-color="#4ade80" style="background:#4ade80" aria-label="Verde flúor"></button>
+    </div>
+    <div class="topbar-group">
+      <select id="select-width" class="tool-select" aria-label="Grosor del trazo">
+        <option value="0.35">Micro</option><option value="0.55" selected>Extrafino</option>
+        <option value="0.78">Fino</option><option value="1">Medio</option><option value="1.45">Grueso</option>
+      </select>
+      <select id="select-paper" class="tool-select" aria-label="Papel">
+        <option value="plain">Liso</option><option value="lined">Rayado</option>
+        <option value="grid">Cuadriculado</option><option value="dots">Puntos</option>
+      </select>
+      <button id="btn-undo" class="tool-btn" type="button">Deshacer</button>
+      <button id="btn-redo" class="tool-btn" type="button">Rehacer</button>
+      <button id="btn-palm-mode" class="tool-btn" type="button">Solo lápiz: OFF</button>
+      <button id="btn-zoom-out" class="tool-btn" type="button" aria-label="Alejar">-</button>
+      <button id="btn-zoom-reset" class="tool-btn" type="button">100%</button>
+      <button id="btn-zoom-in" class="tool-btn" type="button" aria-label="Acercar">+</button>
+      <div class="page-nav">
+        <button id="btn-prev-page" class="tool-btn" type="button" aria-label="Página anterior">‹</button>
+        <span id="page-indicator" role="button" tabindex="0" title="Ir a una página">Pág. 1 / 1</span>
+        <button id="btn-next-page" class="tool-btn" type="button" aria-label="Página siguiente">›</button>
       </div>
     </div>
+  </div>
+  <div id="canvas-scroll-area"><div id="pages-stack"></div></div>
+</section>
+<div id="toast" class="hidden" role="status" aria-live="polite"></div>
 
-    <div id="canvas-scroll-area">
-      <div id="pages-stack"></div>
-    </div>
-  </section>
+<script>
+const GOOGLE_CLIENT_ID='870204505480-de0gemo0m6gr1rpbqutp0oec75pqcpct.apps.googleusercontent.com';
+const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.file';
+const DRIVE_FOLDER_NAME='Trazo PDFs';
+const A4_WIDTH=595.28,A4_HEIGHT=841.89;
+const DB_NAME='trazo_db',DB_STORE='notes';
+const LEGACY_STORAGE_KEY='trazo_notes_v1',DRIVE_IDS_KEY='trazo_drive_ids_v1',CONSENT_KEY='trazo_consented';
+const PDFJS_VER='3.11.174';
 
-  <div id="toast" class="hidden"></div>
+let driveAccessToken=null,driveTokenExpiry=0,dbPromise=null;
+const state={notes:[],currentNoteId:null,currentPageIndex:0,tool:'pen-uniform',color:'#111827',widthScale:.55,zoom:1,palmOnly:false,pdfDoc:null,pageViews:[],filter:''};
+const redoStacks={}; // noteId -> pageIndex -> strokes[]
+const libCache={pdfjs:null,pdfLib:null};
+const $=(id)=>document.getElementById(id);
+const homeView=$('home-view'),editorView=$('editor-view'),notesGrid=$('notes-grid'),emptyState=$('empty-state'),
+  pdfFileInput=$('pdf-file-input'),noteTitleInput=$('note-title-input'),syncStatusPill=$('sync-status-pill'),
+  pageIndicator=$('page-indicator'),scrollArea=$('canvas-scroll-area'),pagesStack=$('pages-stack'),
+  selectWidth=$('select-width'),selectPaper=$('select-paper'),btnZoomReset=$('btn-zoom-reset'),toastEl=$('toast');
 
-  <script>
-    const GOOGLE_CLIENT_ID = '870204505480-de0gemo0m6gr1rpbqutp0oec75pqcpct.apps.googleusercontent.com';
-    const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
-    const DRIVE_FOLDER_NAME = 'Trazo PDFs';
-    const A4_WIDTH = 595.28;
-    const A4_HEIGHT = 841.89;
-    const DB_NAME = 'trazo_db';
-    const DB_STORE = 'notes';
-    const LEGACY_STORAGE_KEY = 'trazo_notes_v1';
-    const DRIVE_IDS_KEY = 'trazo_drive_ids_v1';
+let toastTimer=null;
+function showToast(msg,duration=3400){toastEl.textContent=msg;toastEl.classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>toastEl.classList.add('hidden'),duration);}
+function normalizeName(n){return(n||'').replace(/\.pdf$/i,'').trim().replace(/\s+/g,' ').toLowerCase();}
+function setBusy(ids,busy){ids.forEach((id)=>{$(id).disabled=busy;});}
 
-    let driveAccessToken = null;
-    let dbPromise = null;
+/* ===== INDEXEDDB + GUARDADO CON DEBOUNCE ===== */
+function openDb(){
+  if(dbPromise)return dbPromise;
+  dbPromise=new Promise((resolve,reject)=>{
+    const req=indexedDB.open(DB_NAME,1);
+    req.onupgradeneeded=(e)=>{const db=e.target.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:'id'});};
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+  return dbPromise;
+}
+async function saveNoteToDb(note){
+  try{
+    const db=await openDb();
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction(DB_STORE,'readwrite');
+      tx.objectStore(DB_STORE).put(note);
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+    });
+  }catch(err){
+    console.error(err);
+    showToast(err&&err.name==='QuotaExceededError'?'Almacenamiento lleno: liberá espacio o sincronizá y borrá notas viejas':'No se pudo guardar localmente',6000);
+  }
+}
+const saveTimers={};
+function scheduleSave(note,delay=800){
+  clearTimeout(saveTimers[note.id]);
+  saveTimers[note.id]=setTimeout(()=>{delete saveTimers[note.id];saveNoteToDb(note);},delay);
+}
+function flushSaves(){
+  Object.keys(saveTimers).forEach((id)=>{
+    clearTimeout(saveTimers[id]);delete saveTimers[id];
+    const n=state.notes.find((x)=>x.id===id);if(n)saveNoteToDb(n);
+  });
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSaves();});
+window.addEventListener('pagehide',flushSaves);
+window.addEventListener('beforeunload',(e)=>{
+  flushSaves();
+  if(state.notes.some((n)=>n.dirty&&n.driveFileId)){e.preventDefault();e.returnValue='';}
+});
 
-    const state = {
-      notes: [],
-      currentNoteId: null,
-      currentPageIndex: 0,
-      tool: 'pen-uniform',
-      color: '#111827',
-      widthScale: 0.55,
-      zoom: 1,
-      palmOnly: false,
-      pdfDoc: null,
-      pageViews: []
+async function loadAllNotesFromDb(){
+  const db=await openDb();
+  const notes=await new Promise((resolve,reject)=>{
+    const req=db.transaction(DB_STORE,'readonly').objectStore(DB_STORE).getAll();
+    req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);
+  });
+  try{
+    const raw=localStorage.getItem(LEGACY_STORAGE_KEY);
+    if(raw){
+      const legacy=JSON.parse(raw);
+      if(Array.isArray(legacy))for(const ln of legacy){if(!notes.some((n)=>n.id===ln.id)){notes.push(ln);await saveNoteToDb(ln);}}
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
+    }
+  }catch(e){console.warn('Error migrando localStorage:',e);}
+  const driveMap=getDriveIdMap();
+  notes.forEach((n)=>{if(!n.driveFileId&&driveMap[n.id])n.driveFileId=driveMap[n.id];});
+  notes.sort((a,b)=>new Date(b.updatedAt||0)-new Date(a.updatedAt||0));
+  state.notes=notes;
+}
+async function deleteNoteFromDb(id){
+  const db=await openDb();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).delete(id);
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);
+  });
+}
+function getDriveIdMap(){try{return JSON.parse(localStorage.getItem(DRIVE_IDS_KEY)||'{}');}catch{return{};}}
+function persistDriveIdForNote(noteId,fid){
+  if(!noteId||!fid)return;
+  try{const m=getDriveIdMap();m[noteId]=fid;localStorage.setItem(DRIVE_IDS_KEY,JSON.stringify(m));}catch{}
+}
+function getCurrentNote(){return state.notes.find((n)=>n.id===state.currentNoteId)||null;}
+function updateSyncPill(note){
+  if(!note)return;
+  syncStatusPill.classList.remove('synced','dirty');
+  if(note.dirty){syncStatusPill.textContent='Sin sincronizar';syncStatusPill.classList.add('dirty');}
+  else if(note.driveFileId){syncStatusPill.textContent='Sincronizado';syncStatusPill.classList.add('synced');}
+  else syncStatusPill.textContent='Solo local';
+}
+function markNoteDirty(note){
+  if(!note)return;
+  note.dirty=true;note.updatedAt=new Date().toISOString();
+  updateSyncPill(note);scheduleSave(note);
+}
+function createBlankPage(orientation='portrait'){return{orientation,strokes:[]};}
+
+async function createNewNote(title='Nota A4',pages=[createBlankPage()],pdfDataUrl=null,driveFileId=null,paperTemplate='plain',driveModifiedTime=null){
+  const note={
+    id:'note_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),
+    title,updatedAt:new Date().toISOString(),pdfDataUrl,driveFileId,paperTemplate,driveModifiedTime,
+    dirty:!driveFileId,schemaVersion:2,pages
+  };
+  if(driveFileId)persistDriveIdForNote(note.id,driveFileId);
+  state.notes.unshift(note);
+  await saveNoteToDb(note);
+  renderNotesGrid();
+  return note;
+}
+
+function renderNotesGrid(){
+  notesGrid.innerHTML='';
+  const q=state.filter.trim().toLowerCase();
+  const list=state.notes.filter((n)=>!q||(n.title||'').toLowerCase().includes(q));
+  if(!list.length){emptyState.classList.toggle('hidden',state.notes.length>0);return;}
+  emptyState.classList.add('hidden');
+  list.forEach((note)=>{
+    const card=document.createElement('article');
+    card.className='note-card';
+    card.addEventListener('click',()=>openNote(note.id));
+    const top=document.createElement('div');
+    const badges=document.createElement('div');badges.className='note-badges';
+    const add=(txt,cls)=>{const s=document.createElement('span');s.className='badge '+(cls||'');s.textContent=txt;badges.appendChild(s);};
+    add(note.pdfDataUrl?'PDF':'Hoja A4');
+    if(note.dirty)add('Sin sincronizar','badge-dirty');else if(note.driveFileId)add('Drive','badge-drive');
+    const h3=document.createElement('h3');h3.className='note-title';h3.textContent=note.title||'Nota sin título';
+    const meta=document.createElement('p');meta.className='note-meta';
+    const d=new Date(note.updatedAt||Date.now()).toLocaleDateString('es-AR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+    meta.textContent=`${(note.pages||[]).length} pág. · ${d}`;
+    top.append(badges,h3,meta);
+    const footer=document.createElement('div');footer.className='note-card-footer';
+    const openBtn=document.createElement('button');openBtn.type='button';openBtn.className='btn';openBtn.textContent='Abrir';
+    openBtn.addEventListener('click',(e)=>{e.stopPropagation();openNote(note.id);});
+    const delBtn=document.createElement('button');delBtn.type='button';delBtn.className='btn btn-danger';delBtn.textContent='Borrar';
+    delBtn.addEventListener('click',async(e)=>{
+      e.stopPropagation();
+      const extra=note.dirty?' Tiene cambios SIN sincronizar.':'';
+      if(!confirm(`¿Borrar "${note.title}" de este dispositivo? (No borra el archivo en Drive).${extra}`))return;
+      state.notes=state.notes.filter((x)=>x.id!==note.id);
+      clearTimeout(saveTimers[note.id]);delete saveTimers[note.id];
+      await deleteNoteFromDb(note.id);
+      renderNotesGrid();showToast('Nota borrada localmente');
+    });
+    footer.append(openBtn,delBtn);
+    card.append(top,footer);notesGrid.appendChild(card);
+  });
+}
+
+/* ===== LIBRERÍAS PDF ===== */
+function loadScriptWithFallback(urls){
+  return new Promise((resolve,reject)=>{
+    let i=0;
+    const next=()=>{
+      if(i>=urls.length)return reject(new Error('No se pudo cargar librería'));
+      const s=document.createElement('script');s.src=urls[i++];s.async=true;
+      s.onload=()=>resolve();s.onerror=next;document.head.appendChild(s);
     };
+    next();
+  });
+}
+async function ensurePdfJs(){
+  if(libCache.pdfjs)return libCache.pdfjs;
+  if(!window.pdfjsLib){
+    await loadScriptWithFallback([
+      `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/build/pdf.min.js`,
+      `https://unpkg.com/pdfjs-dist@${PDFJS_VER}/build/pdf.min.js`
+    ]);
+  }
+  // Worker vía Blob (evita el bloqueo cross-origin); si falla, pdf.js usa el hilo principal
+  try{
+    const workerUrl=`https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/build/pdf.worker.min.js`;
+    const blob=new Blob([`importScripts("${workerUrl}");`],{type:'application/javascript'});
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc=URL.createObjectURL(blob);
+  }catch(e){console.warn('Sin worker:',e);}
+  libCache.pdfjs=window.pdfjsLib;
+  return libCache.pdfjs;
+}
+async function loadPdfDoc(bytes){
+  const pdfjs=await ensurePdfJs();
+  try{return await pdfjs.getDocument({data:bytes.slice(0)}).promise;}
+  catch(err){
+    console.warn('Reintentando sin worker:',err);
+    return pdfjs.getDocument({data:bytes.slice(0),disableWorker:true}).promise;
+  }
+}
+async function ensurePdfLib(){
+  if(libCache.pdfLib)return libCache.pdfLib;
+  if(!window.PDFLib){
+    await loadScriptWithFallback([
+      'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+      'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js'
+    ]);
+  }
+  libCache.pdfLib=window.PDFLib;return libCache.pdfLib;
+}
+function blobToDataUrl(blob){
+  return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(blob);});
+}
+function dataUrlToUint8Array(u){
+  const bin=atob(u.split(',')[1]);const b=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return b;
+}
+function uint8ArrayToDataUrl(bytes,mime='application/pdf'){return blobToDataUrl(new Blob([bytes],{type:mime}));}
 
-    const libCache = { pdfjs: null, pdfLib: null };
-
-    const homeView = document.getElementById('home-view');
-    const editorView = document.getElementById('editor-view');
-    const notesGrid = document.getElementById('notes-grid');
-    const emptyState = document.getElementById('empty-state');
-    const pdfFileInput = document.getElementById('pdf-file-input');
-    const noteTitleInput = document.getElementById('note-title-input');
-    const syncStatusPill = document.getElementById('sync-status-pill');
-    const pageIndicator = document.getElementById('page-indicator');
-    const scrollArea = document.getElementById('canvas-scroll-area');
-    const pagesStack = document.getElementById('pages-stack');
-    const selectWidth = document.getElementById('select-width');
-    const selectPaper = document.getElementById('select-paper');
-    const btnZoomReset = document.getElementById('btn-zoom-reset');
-    const toastEl = document.getElementById('toast');
-
-    let toastTimer = null;
-    function showToast(msg, duration = 3400) {
-      toastEl.textContent = msg;
-      toastEl.classList.remove('hidden');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.add('hidden'), duration);
-    }
-
-    function normalizeName(name) {
-      return (name || '')
-        .replace(/\.pdf$/i, '')
-        .trim()
-        .replace(/\s+/g, ' ')
-        .toLowerCase();
-    }
-
-    /* ================= INDEXEDDB ================= */
-    function openDb() {
-      if (dbPromise) return dbPromise;
-      dbPromise = new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains(DB_STORE)) {
-            db.createObjectStore(DB_STORE, { keyPath: 'id' });
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      return dbPromise;
-    }
-
-    async function loadAllNotesFromDb() {
-      const db = await openDb();
-      const notes = await new Promise((resolve, reject) => {
-        const tx = db.transaction(DB_STORE, 'readonly');
-        const req = tx.objectStore(DB_STORE).getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => reject(req.error);
-      });
-
-      try {
-        const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
-        if (legacyRaw) {
-          const legacyNotes = JSON.parse(legacyRaw);
-          if (Array.isArray(legacyNotes) && legacyNotes.length) {
-            for (const ln of legacyNotes) {
-              if (!notes.some((n) => n.id === ln.id)) {
-                notes.push(ln);
-                await saveNoteToDb(ln);
-              }
-            }
-          }
-          localStorage.removeItem(LEGACY_STORAGE_KEY);
-        }
-      } catch (e) {
-        console.warn('Error migrando localStorage:', e);
-      }
-
-      const driveMap = getDriveIdMap();
-      notes.forEach((n) => {
-        if (!n.driveFileId && driveMap[n.id]) n.driveFileId = driveMap[n.id];
-      });
-
-      notes.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
-      state.notes = notes;
-    }
-
-    async function saveNoteToDb(note) {
-      const db = await openDb();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(DB_STORE, 'readwrite');
-        tx.objectStore(DB_STORE).put(note);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    }
-
-    async function deleteNoteFromDb(noteId) {
-      const db = await openDb();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(DB_STORE, 'readwrite');
-        tx.objectStore(DB_STORE).delete(noteId);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-    }
-
-    function getDriveIdMap() {
-      try { return JSON.parse(localStorage.getItem(DRIVE_IDS_KEY) || '{}'); }
-      catch { return {}; }
-    }
-
-    function persistDriveIdForNote(noteId, driveFileId) {
-      if (!noteId || !driveFileId) return;
-      try {
-        const map = getDriveIdMap();
-        map[noteId] = driveFileId;
-        localStorage.setItem(DRIVE_IDS_KEY, JSON.stringify(map));
-      } catch {}
-    }
-
-    function getCurrentNote() {
-      return state.notes.find((n) => n.id === state.currentNoteId) || null;
-    }
-
-    function updateSyncPill(note) {
-      if (!note) return;
-      syncStatusPill.classList.remove('synced', 'dirty');
-      if (note.dirty) {
-        syncStatusPill.textContent = 'Sin sincronizar';
-        syncStatusPill.classList.add('dirty');
-      } else if (note.driveFileId) {
-        syncStatusPill.textContent = 'Sincronizado';
-        syncStatusPill.classList.add('synced');
-      } else {
-        syncStatusPill.textContent = 'Solo local';
-      }
-    }
-
-    async function markNoteDirty(note) {
-      if (!note) return;
-      note.dirty = true;
-      note.updatedAt = new Date().toISOString();
-      updateSyncPill(note);
-      await saveNoteToDb(note);
-    }
-
-    function createBlankPage(orientation = 'portrait') {
-      return { orientation, strokes: [] };
-    }
-
-    async function createNewNote(title = 'Nota A4', pages = [createBlankPage('portrait')], pdfDataUrl = null, driveFileId = null, paperTemplate = 'plain') {
-      const note = {
-        id: 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-        title,
-        updatedAt: new Date().toISOString(),
-        pdfDataUrl,
-        driveFileId,
-        paperTemplate,
-        dirty: !driveFileId,
-        pages
-      };
-      if (driveFileId) persistDriveIdForNote(note.id, driveFileId);
-      state.notes.unshift(note);
-      await saveNoteToDb(note);
-      renderNotesGrid();
-      return note;
-    }
-
-    function renderNotesGrid() {
-      notesGrid.innerHTML = '';
-      if (!state.notes.length) {
-        emptyState.classList.remove('hidden');
-        return;
-      }
-      emptyState.classList.add('hidden');
-
-      state.notes.forEach((note) => {
-        const card = document.createElement('article');
-        card.className = 'note-card';
-        card.addEventListener('click', () => openNote(note.id));
-
-        const top = document.createElement('div');
-        const badges = document.createElement('div');
-        badges.className = 'note-badges';
-
-        const typeBadge = document.createElement('span');
-        typeBadge.className = 'badge';
-        typeBadge.textContent = note.pdfDataUrl ? 'PDF' : 'Hoja A4';
-        badges.appendChild(typeBadge);
-
-        if (note.dirty) {
-          const dBadge = document.createElement('span');
-          dBadge.className = 'badge badge-dirty';
-          dBadge.textContent = 'Sin sincronizar';
-          badges.appendChild(dBadge);
-        } else if (note.driveFileId) {
-          const sBadge = document.createElement('span');
-          sBadge.className = 'badge badge-drive';
-          sBadge.textContent = 'Drive';
-          badges.appendChild(sBadge);
-        }
-
-        const h3 = document.createElement('h3');
-        h3.className = 'note-title';
-        h3.textContent = note.title || 'Nota sin título';
-
-        const meta = document.createElement('p');
-        meta.className = 'note-meta';
-        const dateStr = new Date(note.updatedAt || Date.now()).toLocaleDateString('es-AR', {
-          day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
-        });
-        meta.textContent = `${(note.pages || []).length} pág. · ${dateStr}`;
-
-        top.appendChild(badges);
-        top.appendChild(h3);
-        top.appendChild(meta);
-
-        const footer = document.createElement('div');
-        footer.className = 'note-card-footer';
-
-        const openBtn = document.createElement('button');
-        openBtn.type = 'button';
-        openBtn.className = 'btn';
-        openBtn.textContent = 'Abrir';
-        openBtn.addEventListener('click', (e) => { e.stopPropagation(); openNote(note.id); });
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'btn btn-danger';
-        delBtn.textContent = 'Borrar';
-        delBtn.addEventListener('click', async (e) => {
-          e.stopPropagation();
-          if (!confirm(`¿Borrar "${note.title}" de este dispositivo? (No borra el archivo en Drive)`)) return;
-          state.notes = state.notes.filter((item) => item.id !== note.id);
-          await deleteNoteFromDb(note.id);
-          renderNotesGrid();
-          showToast('Nota borrada localmente');
-        });
-
-        footer.appendChild(openBtn);
-        footer.appendChild(delBtn);
-        card.appendChild(top);
-        card.appendChild(footer);
-        notesGrid.appendChild(card);
-      });
-    }
-
-    /* ================= LIBRERÍAS PDF ================= */
-    function loadScriptWithFallback(urls) {
-      return new Promise((resolve, reject) => {
-        let index = 0;
-        function tryNext() {
-          if (index >= urls.length) return reject(new Error('No se pudo cargar librería'));
-          const script = document.createElement('script');
-          script.src = urls[index++];
-          script.async = true;
-          script.onload = () => resolve();
-          script.onerror = () => tryNext();
-          document.head.appendChild(script);
-        }
-        tryNext();
-      });
-    }
-
-    async function ensurePdfJs() {
-      if (libCache.pdfjs) return libCache.pdfjs;
-      if (!window.pdfjsLib) {
-        await loadScriptWithFallback([
-          'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js',
-          'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js'
-        ]);
-      }
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = '';
-      libCache.pdfjs = window.pdfjsLib;
-      return libCache.pdfjs;
-    }
-
-    async function ensurePdfLib() {
-      if (libCache.pdfLib) return libCache.pdfLib;
-      if (!window.PDFLib) {
-        await loadScriptWithFallback([
-          'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js',
-          'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js'
-        ]);
-      }
-      libCache.pdfLib = window.PDFLib;
-      return libCache.pdfLib;
-    }
-
-    function blobToDataUrl(blob) {
-      return new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result);
-        r.onerror = () => reject(r.error);
-        r.readAsDataURL(blob);
-      });
-    }
-
-    function dataUrlToUint8Array(dataUrl) {
-      const base64 = dataUrl.split(',')[1];
-      const binary = atob(base64);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      return bytes;
-    }
-
-    function uint8ArrayToDataUrl(bytes, mime = 'application/pdf') {
-      return blobToDataUrl(new Blob([bytes], { type: mime }));
-    }
-
-    async function parsePdfIntoNoteData(dataUrl) {
-      const pdfjs = await ensurePdfJs();
-      const bytes = dataUrlToUint8Array(dataUrl);
-      const pdf = await pdfjs.getDocument({ data: bytes.slice(0), disableWorker: true }).promise;
-
-      try {
-        const attachments = await pdf.getAttachments();
-        if (attachments && attachments['trazo-editable.json']) {
-          const jsonText = new TextDecoder().decode(attachments['trazo-editable.json'].content);
-          const meta = JSON.parse(jsonText);
-          let cleanPdfDataUrl = null;
-          if (attachments['trazo-original.pdf']) {
-            cleanPdfDataUrl = await uint8ArrayToDataUrl(attachments['trazo-original.pdf'].content);
-          }
-          await pdf.destroy();
-          return {
-            pages: Array.isArray(meta.pages) ? meta.pages : [createBlankPage('portrait')],
-            pdfDataUrl: cleanPdfDataUrl,
-            paperTemplate: meta.paperTemplate || 'plain'
-          };
-        }
-      } catch (e) {
-        console.warn('Sin capas editables incrustadas:', e);
-      }
-
-      const pages = [];
-      for (let p = 1; p <= pdf.numPages; p++) {
-        const page = await pdf.getPage(p);
-        const vp = page.getViewport({ scale: 1 });
-        pages.push({
-          orientation: vp.width > vp.height ? 'landscape' : 'portrait',
-          pdfWidth: vp.width,
-          pdfHeight: vp.height,
-          strokes: []
-        });
-      }
+async function parsePdfIntoNoteData(dataUrl){
+  const pdf=await loadPdfDoc(dataUrlToUint8Array(dataUrl));
+  try{
+    const att=await pdf.getAttachments();
+    if(att&&att['trazo-editable.json']){
+      const meta=JSON.parse(new TextDecoder().decode(att['trazo-editable.json'].content));
+      let clean=null;
+      if(att['trazo-original.pdf'])clean=await uint8ArrayToDataUrl(att['trazo-original.pdf'].content);
       await pdf.destroy();
-      return { pages, pdfDataUrl: dataUrl, paperTemplate: 'plain' };
+      return{pages:Array.isArray(meta.pages)?meta.pages:[createBlankPage()],pdfDataUrl:clean,paperTemplate:meta.paperTemplate||'plain'};
     }
+  }catch(e){console.warn('Sin capas editables incrustadas:',e);}
+  const pages=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    const vp=(await pdf.getPage(p)).getViewport({scale:1});
+    pages.push({orientation:vp.width>vp.height?'landscape':'portrait',pdfWidth:vp.width,pdfHeight:vp.height,strokes:[]});
+  }
+  await pdf.destroy();
+  return{pages,pdfDataUrl:dataUrl,paperTemplate:'plain'};
+}
+async function handlePdfUpload(file){
+  if(!file)return;
+  try{
+    showToast('Cargando PDF...');
+    const parsed=await parsePdfIntoNoteData(await blobToDataUrl(file));
+    const created=await createNewNote(file.name.replace(/\.pdf$/i,'')||'Documento PDF',parsed.pages,parsed.pdfDataUrl,null,parsed.paperTemplate);
+    await openNote(created.id);
+    showToast(`PDF cargado (${parsed.pages.length} pág.)`);
+  }catch(err){console.error(err);showToast('Error al leer el PDF. Verificá que no tenga contraseña.');}
+}
 
-    async function handlePdfUpload(file) {
-      if (!file) return;
-      try {
-        showToast('Cargando PDF...');
-        const dataUrl = await blobToDataUrl(file);
-        const parsed = await parsePdfIntoNoteData(dataUrl);
-        const cleanTitle = file.name.replace(/\.pdf$/i, '') || 'Documento PDF';
-        const created = await createNewNote(cleanTitle, parsed.pages, parsed.pdfDataUrl, null, parsed.paperTemplate);
-        await openNote(created.id);
-        showToast(`PDF cargado (${parsed.pages.length} pág.)`);
-      } catch (err) {
-        console.error(err);
-        showToast('Error al leer el PDF. Verificá que no tenga contraseña.');
-      }
+/* ===== RENDER DE PÁGINAS (PEREZOSO + TOKEN) ===== */
+let renderId=0,pageObserver=null;
+function getPageLogicalSize(p){
+  if(p.pdfWidth&&p.pdfHeight)return{width:p.pdfWidth,height:p.pdfHeight};
+  return p.orientation==='landscape'?{width:A4_HEIGHT,height:A4_WIDTH}:{width:A4_WIDTH,height:A4_HEIGHT};
+}
+function drawPaperTemplate(ctx,width,height,template){
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);
+  if(!template||template==='plain')return;
+  const step=Math.max(18,width*.038);
+  ctx.save();ctx.strokeStyle='#e5e7eb';ctx.fillStyle='#cbd5e1';ctx.lineWidth=1;
+  const line=(x1,y1,x2,y2)=>{ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
+  if(template==='lined'){for(let y=step*1.5;y<height-step*.5;y+=step)line(0,y,width,y);}
+  else if(template==='grid'){for(let y=step;y<height;y+=step)line(0,y,width,y);for(let x=step;x<width;x+=step)line(x,0,x,height);}
+  else if(template==='dots'){for(let y=step;y<height;y+=step)for(let x=step;x<width;x+=step){ctx.beginPath();ctx.arc(x,y,1.3,0,Math.PI*2);ctx.fill();}}
+  ctx.restore();
+}
+
+async function openNote(noteId){
+  const note=state.notes.find((n)=>n.id===noteId);
+  if(!note)return;
+  if(state.pdfDoc){try{await state.pdfDoc.destroy();}catch{}state.pdfDoc=null;}
+  state.currentNoteId=note.id;state.currentPageIndex=0;state.zoom=1;
+  btnZoomReset.textContent='100%';noteTitleInput.value=note.title||'';
+  selectPaper.value=note.paperTemplate||'plain';updateSyncPill(note);
+  homeView.classList.add('hidden');editorView.classList.remove('hidden');
+  if(note.pdfDataUrl){
+    try{state.pdfDoc=await loadPdfDoc(dataUrlToUint8Array(note.pdfDataUrl));}
+    catch(err){console.error(err);showToast('No se pudo renderizar el fondo PDF');}
+  }
+  await renderAllPages();
+}
+
+function freePage(view){
+  view.rendered=false;
+  [view.pdfCanvas,view.strokesCanvas,view.activeCanvas].forEach((c)=>{c.width=0;c.height=0;});
+}
+async function renderPage(view,myId){
+  const note=getCurrentNote();
+  if(!note||view.rendered)return;
+  view.rendered=true;
+  const{dpr,cssWidth:w,cssHeight:h}=view;
+  [view.pdfCanvas,view.strokesCanvas,view.activeCanvas].forEach((c)=>{c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);});
+  const pCtx=view.pdfCanvas.getContext('2d');
+  try{
+    if(state.pdfDoc&&view.index<state.pdfDoc.numPages){
+      pCtx.fillStyle='#fff';pCtx.fillRect(0,0,view.pdfCanvas.width,view.pdfCanvas.height);
+      const pg=await state.pdfDoc.getPage(view.index+1);
+      if(myId!==renderId||!view.rendered)return;
+      const vp1=pg.getViewport({scale:1});
+      const viewport=pg.getViewport({scale:view.pdfCanvas.width/vp1.width});
+      await pg.render({canvasContext:pCtx,viewport}).promise;
+    }else{
+      pCtx.setTransform(dpr,0,0,dpr,0,0);
+      drawPaperTemplate(pCtx,w,h,note.paperTemplate||'plain');
     }
+  }catch(err){if(err&&err.name!=='RenderingCancelledException')console.warn('Render página:',err);}
+  if(myId!==renderId||!view.rendered)return;
+  redrawStrokesCanvas(view,note.pages[view.index]);
+}
 
-    /* ================= RENDER DE PÁGINAS CONTINUAS ================= */
-    function getPageLogicalSize(pageData) {
-      if (pageData.pdfWidth && pageData.pdfHeight) {
-        return { width: pageData.pdfWidth, height: pageData.pdfHeight };
-      }
-      return pageData.orientation === 'landscape'
-        ? { width: A4_HEIGHT, height: A4_WIDTH }
-        : { width: A4_WIDTH, height: A4_HEIGHT };
-    }
+async function renderAllPages(){
+  const note=getCurrentNote();
+  if(!note)return;
+  const myId=++renderId;
+  const ratio=scrollArea.scrollHeight>0?scrollArea.scrollTop/scrollArea.scrollHeight:0;
+  if(pageObserver)pageObserver.disconnect();
+  pagesStack.innerHTML='';state.pageViews=[];
 
-    function drawPaperTemplate(ctx, width, height, template) {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, width, height);
-      if (!template || template === 'plain') return;
+  const baseWidth=Math.min(Math.max(260,scrollArea.clientWidth-24),860);
+  const cssWidth=Math.round(baseWidth*state.zoom);
+  const dpr=Math.min(window.devicePixelRatio||1,2);
 
-      const step = Math.max(18, width * 0.038);
-      ctx.save();
-      ctx.strokeStyle = '#e5e7eb';
-      ctx.fillStyle = '#cbd5e1';
-      ctx.lineWidth = 1;
+  note.pages.forEach((pageData,i)=>{
+    const size=getPageLogicalSize(pageData);
+    const cssHeight=Math.round(cssWidth*(size.height/size.width));
+    const stage=document.createElement('div');
+    stage.className='page-stage';stage.dataset.pageIndex=i;
+    stage.style.width=cssWidth+'px';stage.style.height=cssHeight+'px';
+    const mk=(cls)=>{const c=document.createElement('canvas');c.className=cls;c.style.width=cssWidth+'px';c.style.height=cssHeight+'px';c.width=0;c.height=0;stage.appendChild(c);return c;};
+    const pdfCanvas=mk('pdf-canvas'),strokesCanvas=mk('strokes-canvas'),activeCanvas=mk('active-canvas');
+    pagesStack.appendChild(stage);
+    const view={index:i,stage,pdfCanvas,strokesCanvas,activeCanvas,
+      activeCtx:activeCanvas.getContext('2d',{desynchronized:true})||activeCanvas.getContext('2d'),
+      cssWidth,cssHeight,dpr,rendered:false};
+    stage._view=view;state.pageViews.push(view);
+    attachCanvasDrawingEvents(view);
+  });
 
-      if (template === 'lined') {
-        for (let y = step * 1.5; y < height - step * 0.5; y += step) {
-          ctx.beginPath();
-          ctx.moveTo(0, y);
-          ctx.lineTo(width, y);
-          ctx.stroke();
-        }
-      } else if (template === 'grid') {
-        for (let y = step; y < height; y += step) {
-          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
-        }
-        for (let x = step; x < width; x += step) {
-          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
-        }
-      } else if (template === 'dots') {
-        for (let y = step; y < height; y += step) {
-          for (let x = step; x < width; x += step) {
-            ctx.beginPath();
-            ctx.arc(x, y, 1.3, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
-      }
-      ctx.restore();
-    }
-
-    async function openNote(noteId) {
-      const note = state.notes.find((n) => n.id === noteId);
-      if (!note) return;
-
-      if (state.pdfDoc) {
-        try { await state.pdfDoc.destroy(); } catch {}
-        state.pdfDoc = null;
-      }
-
-      state.currentNoteId = note.id;
-      state.currentPageIndex = 0;
-      state.zoom = 1;
-      btnZoomReset.textContent = '100%';
-      noteTitleInput.value = note.title || '';
-      selectPaper.value = note.paperTemplate || 'plain';
-      updateSyncPill(note);
-
-      homeView.classList.add('hidden');
-      editorView.classList.remove('hidden');
-
-      if (note.pdfDataUrl) {
-        try {
-          const pdfjs = await ensurePdfJs();
-          const bytes = dataUrlToUint8Array(note.pdfDataUrl);
-          state.pdfDoc = await pdfjs.getDocument({ data: bytes.slice(0), disableWorker: true }).promise;
-        } catch (err) {
-          console.error(err);
-          showToast('No se pudo renderizar el fondo PDF');
-        }
-      }
-
-      await renderAllPages();
-    }
-
-    async function renderAllPages() {
-      const note = getCurrentNote();
-      if (!note) return;
-
-      pagesStack.innerHTML = '';
-      state.pageViews = [];
-
-      const availableWidth = Math.max(260, scrollArea.clientWidth - 24);
-      const baseWidth = Math.min(availableWidth, 860);
-      const cssWidth = Math.round(baseWidth * state.zoom);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-      for (let i = 0; i < note.pages.length; i++) {
-        const pageData = note.pages[i];
-        const size = getPageLogicalSize(pageData);
-        const cssHeight = Math.round(cssWidth * (size.height / size.width));
-
-        const stage = document.createElement('div');
-        stage.className = 'page-stage';
-        stage.dataset.pageIndex = i;
-        stage.style.width = `${cssWidth}px`;
-        stage.style.height = `${cssHeight}px`;
-
-        const pdfCvs = document.createElement('canvas');
-        pdfCvs.className = 'pdf-canvas';
-        const strokesCvs = document.createElement('canvas');
-        strokesCvs.className = 'strokes-canvas';
-        const activeCvs = document.createElement('canvas');
-        activeCvs.className = 'active-canvas';
-
-        [pdfCvs, strokesCvs, activeCvs].forEach((c) => {
-          c.style.width = `${cssWidth}px`;
-          c.style.height = `${cssHeight}px`;
-          c.width = Math.round(cssWidth * dpr);
-          c.height = Math.round(cssHeight * dpr);
-        });
-
-        stage.appendChild(pdfCvs);
-        stage.appendChild(strokesCvs);
-        stage.appendChild(activeCvs);
-        pagesStack.appendChild(stage);
-
-        const activeCtx =
-          activeCvs.getContext('2d', { desynchronized: true }) ||
-          activeCvs.getContext('2d');
-
-        const view = {
-          index: i,
-          stage,
-          pdfCanvas: pdfCvs,
-          strokesCanvas: strokesCvs,
-          activeCanvas: activeCvs,
-          activeCtx,
-          cssWidth,
-          cssHeight,
-          dpr
-        };
-        state.pageViews.push(view);
-        attachCanvasDrawingEvents(view);
-
-        const pCtx = pdfCvs.getContext('2d');
-        pCtx.setTransform(1, 0, 0, 1, 0, 0);
-        if (state.pdfDoc && i + 1 <= state.pdfDoc.numPages) {
-          pCtx.fillStyle = '#ffffff';
-          pCtx.fillRect(0, 0, pdfCvs.width, pdfCvs.height);
-          const pdfPage = await state.pdfDoc.getPage(i + 1);
-          const vp1 = pdfPage.getViewport({ scale: 1 });
-          const viewport = pdfPage.getViewport({ scale: pdfCvs.width / vp1.width });
-          await pdfPage.render({ canvasContext: pCtx, viewport }).promise;
-        } else {
-          pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          drawPaperTemplate(pCtx, cssWidth, cssHeight, note.paperTemplate || 'plain');
-        }
-
-        redrawStrokesCanvas(view, pageData);
-      }
-
-      updatePageIndicator();
-    }
-
-    function updatePageIndicator() {
-      const note = getCurrentNote();
-      if (!note) return;
-      pageIndicator.textContent = `Pág. ${state.currentPageIndex + 1} / ${note.pages.length}`;
-    }
-
-    scrollArea.addEventListener('scroll', () => {
-      if (!state.pageViews.length) return;
-      const mid = scrollArea.scrollTop + scrollArea.clientHeight * 0.35;
-      for (const v of state.pageViews) {
-        if (v.stage.offsetTop <= mid && v.stage.offsetTop + v.stage.offsetHeight >= mid) {
-          if (state.currentPageIndex !== v.index) {
-            state.currentPageIndex = v.index;
-            updatePageIndicator();
-          }
-          break;
-        }
-      }
+  scrollArea.scrollTop=ratio*scrollArea.scrollHeight;
+  pageObserver=new IntersectionObserver((entries)=>{
+    entries.forEach((en)=>{
+      const v=en.target._view;
+      if(en.isIntersecting)renderPage(v,myId);else if(v.rendered)freePage(v);
     });
+  },{root:scrollArea,rootMargin:'120% 0px'});
+  state.pageViews.forEach((v)=>pageObserver.observe(v.stage));
+  updatePageIndicator();
+}
 
-    /* ================= MOTOR DE DIBUJO OPTIMIZADO ================= */
-    function applySoftPressure(rawPressure) {
-      if (!rawPressure || rawPressure <= 0) return 0.55;
-      const clamped = Math.min(1, Math.max(0.05, rawPressure));
-      return Math.pow(clamped, 0.45);
+function updatePageIndicator(){
+  const note=getCurrentNote();if(!note)return;
+  pageIndicator.textContent=`Pág. ${state.currentPageIndex+1} / ${note.pages.length}`;
+}
+scrollArea.addEventListener('scroll',()=>{
+  const mid=scrollArea.scrollTop+scrollArea.clientHeight*.35;
+  for(const v of state.pageViews){
+    if(v.stage.offsetTop<=mid&&v.stage.offsetTop+v.stage.offsetHeight>=mid){
+      if(state.currentPageIndex!==v.index){state.currentPageIndex=v.index;updatePageIndicator();}
+      break;
     }
+  }
+},{passive:true});
 
-    function getPenWidth(tool, width, pressure, widthScale = 1) {
-      const scale = widthScale || 1;
-      if (tool === 'pen-uniform') {
-        return Math.max(1.1, width * 0.0028 * scale);
-      }
-      const baseSize = Math.max(1.5, width * 0.0042 * scale);
-      const softP = applySoftPressure(pressure);
-      return Math.max(1, baseSize * (0.55 + softP * 0.85));
+/* ===== MOTOR DE DIBUJO ===== */
+const isHL=(t)=>t==='highlighter-free'||t==='highlighter-straight';
+function applySoftPressure(p){if(!p||p<=0)return .55;return Math.pow(Math.min(1,Math.max(.05,p)),.45);}
+function getPenWidth(tool,width,pressure,scale=1){
+  scale=scale||1;
+  if(tool==='pen-uniform')return Math.max(1.1,width*.0028*scale);
+  return Math.max(1,Math.max(1.5,width*.0042*scale)*(.55+applySoftPressure(pressure)*.85));
+}
+function smoothPath(ctx,pts,w,h){
+  ctx.moveTo(pts[0].x*w,pts[0].y*h);
+  for(let i=1;i<pts.length-1;i++){
+    ctx.quadraticCurveTo(pts[i].x*w,pts[i].y*h,((pts[i].x+pts[i+1].x)*.5)*w,((pts[i].y+pts[i+1].y)*.5)*h);
+  }
+  const l=pts[pts.length-1];ctx.lineTo(l.x*w,l.y*h);
+}
+function drawSingleStroke(ctx,stroke,width,height){
+  const pts=stroke.points||[];if(!pts.length)return;
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  const ws=stroke.widthScale||1;
+  if(isHL(stroke.tool)){
+    ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.36;ctx.strokeStyle=stroke.color;
+    ctx.lineWidth=Math.max(12,width*.024*Math.max(.65,ws));
+    ctx.beginPath();
+    if(stroke.tool==='highlighter-straight'&&pts.length>=2){
+      const p0=pts[0],p1=pts[pts.length-1];
+      const y0=p0.y*height,y1=p1.y*height;
+      const ay=Math.abs(y1-y0)<Math.max(12,height*.015)&&Math.abs(p1.x*width-p0.x*width)>15?y0:y1;
+      ctx.moveTo(p0.x*width,y0);ctx.lineTo(p1.x*width,ay);
+    }else if(pts.length===1){
+      ctx.moveTo(pts[0].x*width,pts[0].y*height);ctx.lineTo(pts[0].x*width+.1,pts[0].y*height+.1);
+    }else smoothPath(ctx,pts,width,height);
+    ctx.stroke();ctx.restore();return;
+  }
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.strokeStyle=stroke.color;
+  if(pts.length===1){
+    ctx.lineWidth=getPenWidth(stroke.tool,width,pts[0].pressure,ws);
+    ctx.beginPath();ctx.moveTo(pts[0].x*width,pts[0].y*height);ctx.lineTo(pts[0].x*width+.1,pts[0].y*height+.1);ctx.stroke();
+  }else if(stroke.tool==='pen-uniform'){
+    ctx.lineWidth=getPenWidth('pen-uniform',width,.5,ws);
+    ctx.beginPath();smoothPath(ctx,pts,width,height);ctx.stroke();
+  }else{
+    for(let i=1;i<pts.length;i++){
+      const prev=pts[i-1],curr=pts[i],next=pts[i+1];
+      const sx=i===1?prev.x*width:((pts[i-2].x+prev.x)*.5)*width;
+      const sy=i===1?prev.y*height:((pts[i-2].y+prev.y)*.5)*height;
+      const ex=next?((curr.x+next.x)*.5)*width:curr.x*width;
+      const ey=next?((curr.y+next.y)*.5)*height:curr.y*height;
+      ctx.lineWidth=getPenWidth('pen-pressure',width,curr.pressure,ws);
+      ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(prev.x*width,prev.y*height,ex,ey);ctx.stroke();
     }
-
-    function drawSingleStroke(ctx, stroke, width, height) {
-      const pts = stroke.points || [];
-      if (!pts.length) return;
-
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      const wScale = stroke.widthScale || 1;
-
-      if (stroke.tool === 'highlighter-free' || stroke.tool === 'highlighter-straight') {
-        ctx.globalCompositeOperation = 'multiply';
-        ctx.globalAlpha = 0.36;
-        ctx.strokeStyle = stroke.color;
-        ctx.lineWidth = Math.max(12, width * 0.024 * Math.max(0.65, wScale));
-
-        ctx.beginPath();
-        if (stroke.tool === 'highlighter-straight' && pts.length >= 2) {
-          const p0 = pts[0], p1 = pts[pts.length - 1];
-          const x0 = p0.x * width, y0 = p0.y * height;
-          const x1 = p1.x * width, y1 = p1.y * height;
-          const alignedY = Math.abs(y1 - y0) < Math.max(12, height * 0.015) && Math.abs(x1 - x0) > 15 ? y0 : y1;
-          ctx.moveTo(x0, y0);
-          ctx.lineTo(x1, alignedY);
-        } else if (pts.length === 1) {
-          ctx.moveTo(pts[0].x * width, pts[0].y * height);
-          ctx.lineTo(pts[0].x * width + 0.1, pts[0].y * height + 0.1);
-        } else {
-          ctx.moveTo(pts[0].x * width, pts[0].y * height);
-          for (let i = 1; i < pts.length - 1; i++) {
-            const xc = ((pts[i].x + pts[i + 1].x) * 0.5) * width;
-            const yc = ((pts[i].y + pts[i + 1].y) * 0.5) * height;
-            ctx.quadraticCurveTo(pts[i].x * width, pts[i].y * height, xc, yc);
-          }
-          const last = pts[pts.length - 1];
-          ctx.lineTo(last.x * width, last.y * height);
-        }
-        ctx.stroke();
-        ctx.restore();
-        return;
-      }
-
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = stroke.color;
-
-      if (pts.length === 1) {
-        ctx.lineWidth = getPenWidth(stroke.tool, width, pts[0].pressure, wScale);
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x * width, pts[0].y * height);
-        ctx.lineTo(pts[0].x * width + 0.1, pts[0].y * height + 0.1);
-        ctx.stroke();
-        ctx.restore();
-        return;
-      }
-
-      if (stroke.tool === 'pen-uniform') {
-        ctx.lineWidth = getPenWidth('pen-uniform', width, 0.5, wScale);
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x * width, pts[0].y * height);
-        for (let i = 1; i < pts.length - 1; i++) {
-          const xc = ((pts[i].x + pts[i + 1].x) * 0.5) * width;
-          const yc = ((pts[i].y + pts[i + 1].y) * 0.5) * height;
-          ctx.quadraticCurveTo(pts[i].x * width, pts[i].y * height, xc, yc);
-        }
-        const last = pts[pts.length - 1];
-        ctx.lineTo(last.x * width, last.y * height);
-        ctx.stroke();
-      } else {
-        for (let i = 1; i < pts.length; i++) {
-          const prev = pts[i - 1], curr = pts[i], next = pts[i + 1];
-          const startX = i === 1 ? prev.x * width : ((pts[i - 2].x + prev.x) * 0.5) * width;
-          const startY = i === 1 ? prev.y * height : ((pts[i - 2].y + prev.y) * 0.5) * height;
-          const endX = next ? ((curr.x + next.x) * 0.5) * width : curr.x * width;
-          const endY = next ? ((curr.y + next.y) * 0.5) * height : curr.y * height;
-
-          ctx.lineWidth = getPenWidth('pen-pressure', width, curr.pressure, wScale);
-          ctx.beginPath();
-          ctx.moveTo(startX, startY);
-          ctx.quadraticCurveTo(prev.x * width, prev.y * height, endX, endY);
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
+  }
+  ctx.restore();
+}
+function drawIncrementalSegment(view,stroke){
+  const pts=stroke.points,len=pts.length;if(len<2)return;
+  const ctx=view.activeCtx,w=view.cssWidth,h=view.cssHeight;
+  ctx.save();ctx.setTransform(view.dpr,0,0,view.dpr,0,0);
+  ctx.lineCap='round';ctx.lineJoin='round';ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.strokeStyle=stroke.color;
+  const c=pts[len-1],p=pts[len-2];
+  ctx.lineWidth=getPenWidth(stroke.tool,w,c.pressure,stroke.widthScale);
+  ctx.beginPath();
+  if(len===2){ctx.moveTo(p.x*w,p.y*h);ctx.lineTo(c.x*w,c.y*h);}
+  else{
+    const o=pts[len-3];
+    ctx.moveTo(((o.x+p.x)*.5)*w,((o.y+p.y)*.5)*h);
+    ctx.quadraticCurveTo(p.x*w,p.y*h,((p.x+c.x)*.5)*w,((p.y+c.y)*.5)*h);
+  }
+  ctx.stroke();ctx.restore();
+}
+function redrawStrokesCanvas(view,pageData){
+  if(!view.rendered)return;
+  const ctx=view.strokesCanvas.getContext('2d');
+  ctx.setTransform(view.dpr,0,0,view.dpr,0,0);
+  ctx.clearRect(0,0,view.cssWidth,view.cssHeight);
+  (pageData.strokes||[]).forEach((s)=>drawSingleStroke(ctx,s,view.cssWidth,view.cssHeight));
+}
+function clearActiveCanvas(view){
+  view.activeCtx.setTransform(view.dpr,0,0,view.dpr,0,0);
+  view.activeCtx.clearRect(0,0,view.cssWidth,view.cssHeight);
+}
+function distToSegment(px,py,x1,y1,x2,y2){
+  const l2=(x2-x1)**2+(y2-y1)**2;
+  if(l2===0)return Math.hypot(px-x1,py-y1);
+  const t=Math.max(0,Math.min(1,((px-x1)*(x2-x1)+(py-y1)*(y2-y1))/l2));
+  return Math.hypot(px-(x1+t*(x2-x1)),py-(y1+t*(y2-y1)));
+}
+function eraseAtPoint(view,n){
+  const note=getCurrentNote();if(!note)return;
+  const pageData=note.pages[view.index],th=.022,before=pageData.strokes.length;
+  pageData.strokes=pageData.strokes.filter((s)=>{
+    const pts=s.points||[];
+    if(!pts.length)return false;
+    if(pts.length===1)return Math.hypot(pts[0].x-n.x,pts[0].y-n.y)>=th;
+    if(s.tool==='highlighter-straight'){const a=pts[0],b=pts[pts.length-1];return distToSegment(n.x,n.y,a.x,a.y,b.x,b.y)>=th;}
+    for(let i=1;i<pts.length;i++)if(distToSegment(n.x,n.y,pts[i-1].x,pts[i-1].y,pts[i].x,pts[i].y)<th)return false;
+    return true;
+  });
+  if(pageData.strokes.length!==before){redrawStrokesCanvas(view,pageData);markNoteDirty(note);}
+}
+function attachCanvasDrawingEvents(view){
+  let isDrawing=false,currentStroke=null,rect=null;
+  const norm=(e,r)=>({
+    x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),
+    y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),
+    pressure:e.pointerType==='pen'?(e.pressure>0?e.pressure:.5):.5
+  });
+  const cv=view.activeCanvas;
+  cv.addEventListener('pointerdown',(e)=>{
+    if(e.pointerType==='touch'||!view.rendered)return;
+    e.preventDefault();
+    state.currentPageIndex=view.index;updatePageIndicator();
+    cv.setPointerCapture(e.pointerId);
+    rect=cv.getBoundingClientRect();
+    const pt=norm(e,rect);isDrawing=true;
+    if(state.tool==='eraser'){eraseAtPoint(view,pt);return;}
+    currentStroke={tool:state.tool,color:state.color,widthScale:state.widthScale,points:[pt]};
+    clearActiveCanvas(view);
+  });
+  cv.addEventListener('pointermove',(e)=>{
+    if(!isDrawing||e.pointerType==='touch')return;
+    e.preventDefault();
+    const r=rect||cv.getBoundingClientRect();
+    if(state.tool==='eraser'){eraseAtPoint(view,norm(e,r));return;}
+    if(!currentStroke)return;
+    const events=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+    const hl=isHL(state.tool);let added=false;
+    for(const ev of events){
+      const pt=norm(ev,r),pts=currentStroke.points,last=pts[pts.length-1];
+      if(Math.hypot(pt.x-last.x,pt.y-last.y)<.0008)continue;
+      pts.push(pt);added=true;
+      if(!hl)drawIncrementalSegment(view,currentStroke);
     }
-
-    function drawIncrementalSegment(view, stroke) {
-      const pts = stroke.points;
-      const len = pts.length;
-      if (len < 2) return;
-
-      const ctx = view.activeCtx;
-      const width = view.cssWidth, height = view.cssHeight;
-      ctx.save();
-      ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = stroke.color;
-
-      const pCurr = pts[len - 1], pPrev = pts[len - 2];
-      ctx.lineWidth = getPenWidth(stroke.tool, width, pCurr.pressure, stroke.widthScale);
-
-      ctx.beginPath();
-      if (len === 2) {
-        ctx.moveTo(pPrev.x * width, pPrev.y * height);
-        ctx.lineTo(pCurr.x * width, pCurr.y * height);
-      } else {
-        const pOld = pts[len - 3];
-        const mid1X = ((pOld.x + pPrev.x) * 0.5) * width;
-        const mid1Y = ((pOld.y + pPrev.y) * 0.5) * height;
-        const mid2X = ((pPrev.x + pCurr.x) * 0.5) * width;
-        const mid2Y = ((pPrev.y + pCurr.y) * 0.5) * height;
-        ctx.moveTo(mid1X, mid1Y);
-        ctx.quadraticCurveTo(pPrev.x * width, pPrev.y * height, mid2X, mid2Y);
-      }
-      ctx.stroke();
-      ctx.restore();
+    if(hl&&added){
+      clearActiveCanvas(view);
+      view.activeCtx.setTransform(view.dpr,0,0,view.dpr,0,0);
+      drawSingleStroke(view.activeCtx,currentStroke,view.cssWidth,view.cssHeight);
     }
-
-    function redrawStrokesCanvas(view, pageData) {
-      const ctx = view.strokesCanvas.getContext('2d');
-      ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-      ctx.clearRect(0, 0, view.cssWidth, view.cssHeight);
-      (pageData.strokes || []).forEach((s) => drawSingleStroke(ctx, s, view.cssWidth, view.cssHeight));
-    }
-
-    function clearActiveCanvas(view) {
-      view.activeCtx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-      view.activeCtx.clearRect(0, 0, view.cssWidth, view.cssHeight);
-    }
-
-    function distToSegment(px, py, x1, y1, x2, y2) {
-      const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
-      if (l2 === 0) return Math.hypot(px - x1, py - y1);
-      let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
-      t = Math.max(0, Math.min(1, t));
-      return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
-    }
-
-    async function eraseAtPoint(view, normPt) {
-      const note = getCurrentNote();
-      if (!note) return;
-      const pageData = note.pages[view.index];
-      const threshold = 0.022;
-      const before = pageData.strokes.length;
-
-      pageData.strokes = pageData.strokes.filter((stroke) => {
-        const pts = stroke.points || [];
-        if (!pts.length) return false;
-        if (pts.length === 1) return Math.hypot(pts[0].x - normPt.x, pts[0].y - normPt.y) >= threshold;
-        if (stroke.tool === 'highlighter-straight') {
-          const p0 = pts[0], p1 = pts[pts.length - 1];
-          return distToSegment(normPt.x, normPt.y, p0.x, p0.y, p1.x, p1.y) >= threshold;
-        }
-        for (let i = 1; i < pts.length; i++) {
-          if (distToSegment(normPt.x, normPt.y, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y) < threshold) {
-            return false;
-          }
-        }
-        return true;
-      });
-
-      if (pageData.strokes.length !== before) {
-        redrawStrokesCanvas(view, pageData);
-        await markNoteDirty(note);
+  });
+  function finish(e){
+    if(!isDrawing)return;
+    isDrawing=false;rect=null;
+    if(cv.hasPointerCapture(e.pointerId))cv.releasePointerCapture(e.pointerId);
+    if(state.tool!=='eraser'&&currentStroke&&currentStroke.points.length>0){
+      const note=getCurrentNote();
+      if(note){
+        const pd=note.pages[view.index];
+        pd.strokes.push(currentStroke);
+        const rs=redoStacks[note.id];if(rs)rs[view.index]=[]; // nuevo trazo invalida "rehacer"
+        redrawStrokesCanvas(view,pd);markNoteDirty(note);
       }
     }
+    currentStroke=null;clearActiveCanvas(view);
+  }
+  cv.addEventListener('pointerup',finish);
+  cv.addEventListener('pointercancel',finish);
+}
 
-    function attachCanvasDrawingEvents(view) {
-      let isDrawing = false;
-      let currentStroke = null;
-      let cachedRect = null;
+/* ===== EXPORTAR PDF (resaltador con Multiply real) ===== */
+async function buildAnnotatedPdfBlob(){
+  const note=getCurrentNote();
+  if(!note)throw new Error('No hay nota activa');
+  flushSaves();
+  const{PDFDocument,BlendMode}=await ensurePdfLib();
+  const out=await PDFDocument.create();
+  let src=null,srcBytes=null;
+  if(note.pdfDataUrl){srcBytes=dataUrlToUint8Array(note.pdfDataUrl);src=await PDFDocument.load(srcBytes);}
+  const S=2;
+  const newCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=Math.round(w*S);c.height=Math.round(h*S);return c;};
+  const embed=async(c)=>out.embedPng(dataUrlToUint8Array(c.toDataURL('image/png')));
 
-      function getNormPt(e, rect) {
-        return {
-          x: Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)),
-          y: Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)),
-          pressure: e.pointerType === 'pen' ? (e.pressure > 0 ? e.pressure : 0.5) : 0.5
-        };
-      }
+  for(let i=0;i<note.pages.length;i++){
+    const pd=note.pages[i];
+    let page;const hasSrc=src&&i<src.getPageCount();
+    if(hasSrc){const[cp]=await out.copyPages(src,[i]);page=out.addPage(cp);}
+    else{const s=getPageLogicalSize(pd);page=out.addPage([s.width,s.height]);}
+    const{width,height}=page.getSize();
+    const strokes=pd.strokes||[];
 
-      view.activeCanvas.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'touch') return;
-        e.preventDefault();
-        state.currentPageIndex = view.index;
-        updatePageIndicator();
-
-        view.activeCanvas.setPointerCapture(e.pointerId);
-        cachedRect = view.activeCanvas.getBoundingClientRect();
-        const pt = getNormPt(e, cachedRect);
-
-        if (state.tool === 'eraser') {
-          isDrawing = true;
-          eraseAtPoint(view, pt);
-          return;
-        }
-
-        isDrawing = true;
-        currentStroke = {
-          tool: state.tool,
-          color: state.color,
-          widthScale: state.widthScale,
-          points: [pt]
-        };
-        clearActiveCanvas(view);
-      });
-
-      view.activeCanvas.addEventListener('pointermove', (e) => {
-        if (!isDrawing || e.pointerType === 'touch') return;
-        e.preventDefault();
-        const rect = cachedRect || view.activeCanvas.getBoundingClientRect();
-        const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-
-        if (state.tool === 'eraser') {
-          eraseAtPoint(view, getNormPt(e, rect));
-          return;
-        }
-        if (!currentStroke) return;
-
-        const isHighlighter =
-          state.tool === 'highlighter-free' || state.tool === 'highlighter-straight';
-        let added = false;
-
-        for (let i = 0; i < events.length; i++) {
-          const pt = getNormPt(events[i], rect);
-          const pts = currentStroke.points;
-          const last = pts[pts.length - 1];
-          if (Math.hypot(pt.x - last.x, pt.y - last.y) < 0.0008) continue;
-          pts.push(pt);
-          added = true;
-          if (!isHighlighter) drawIncrementalSegment(view, currentStroke);
-        }
-
-        if (isHighlighter && added) {
-          clearActiveCanvas(view);
-          view.activeCtx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-          drawSingleStroke(view.activeCtx, currentStroke, view.cssWidth, view.cssHeight);
-        }
-      });
-
-      async function finish(e) {
-        if (!isDrawing) return;
-        isDrawing = false;
-        cachedRect = null;
-        if (view.activeCanvas.hasPointerCapture(e.pointerId)) {
-          view.activeCanvas.releasePointerCapture(e.pointerId);
-        }
-        if (state.tool !== 'eraser' && currentStroke && currentStroke.points.length > 0) {
-          const note = getCurrentNote();
-          if (note) {
-            const pageData = note.pages[view.index];
-            pageData.strokes.push(currentStroke);
-            redrawStrokesCanvas(view, pageData);
-            await markNoteDirty(note);
-          }
-        }
-        currentStroke = null;
-        clearActiveCanvas(view);
-      }
-
-      view.activeCanvas.addEventListener('pointerup', finish);
-      view.activeCanvas.addEventListener('pointercancel', finish);
+    if(!hasSrc){
+      const base=newCanvas(width,height);
+      drawPaperTemplate(base.getContext('2d'),base.width,base.height,note.paperTemplate||'plain');
+      page.drawImage(await embed(base),{x:0,y:0,width,height});
     }
-
-    /* ================= DESPLAZAMIENTO CON 2 DEDOS ================= */
-    let pinchStartDist = 0;
-    let twoFingerMid = null;
-
-    scrollArea.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 2) {
-        const dx = e.touches[0].clientX - e.touches[1].clientX;
-        const dy = e.touches[0].clientY - e.touches[1].clientY;
-        pinchStartDist = Math.hypot(dx, dy);
-        twoFingerMid = {
-          x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
-          y: (e.touches[0].clientY + e.touches[1].clientY) / 2
-        };
-      }
-    }, { passive: true });
-
-    scrollArea.addEventListener('touchmove', (e) => {
-      if (e.touches.length === 2 && pinchStartDist > 0) {
-        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-        if (twoFingerMid && state.palmOnly) {
-          scrollArea.scrollLeft -= (midX - twoFingerMid.x);
-          scrollArea.scrollTop -= (midY - twoFingerMid.y);
-        }
-        twoFingerMid = { x: midX, y: midY };
-      }
-    }, { passive: true });
-
-    scrollArea.addEventListener('touchend', (e) => {
-      if (pinchStartDist > 0 && e.touches.length < 2) {
-        pinchStartDist = 0;
-        twoFingerMid = null;
-      }
-    });
-
-    /* ================= EXPORTAR PDF CON CAPAS EDITABLES ================= */
-    async function buildAnnotatedPdfBlob() {
-      const note = getCurrentNote();
-      if (!note) throw new Error('No hay nota activa');
-
-      const { PDFDocument } = await ensurePdfLib();
-      const outPdf = await PDFDocument.create();
-
-      let srcPdf = null;
-      let srcBytes = null;
-      if (note.pdfDataUrl) {
-        srcBytes = dataUrlToUint8Array(note.pdfDataUrl);
-        srcPdf = await PDFDocument.load(srcBytes);
-      }
-
-      for (let i = 0; i < note.pages.length; i++) {
-        const pageData = note.pages[i];
-        let pdfPage;
-        if (srcPdf && i < srcPdf.getPageCount()) {
-          const [copied] = await outPdf.copyPages(srcPdf, [i]);
-          pdfPage = outPdf.addPage(copied);
-        } else {
-          const size = getPageLogicalSize(pageData);
-          pdfPage = outPdf.addPage([size.width, size.height]);
-        }
-
-        const { width, height } = pdfPage.getSize();
-        const renderScale = 2;
-        const overlay = document.createElement('canvas');
-        overlay.width = Math.round(width * renderScale);
-        overlay.height = Math.round(height * renderScale);
-        const oCtx = overlay.getContext('2d');
-
-        if (!srcPdf || i >= srcPdf.getPageCount()) {
-          drawPaperTemplate(oCtx, overlay.width, overlay.height, note.paperTemplate || 'plain');
-        }
-        (pageData.strokes || []).forEach((s) => drawSingleStroke(oCtx, s, overlay.width, overlay.height));
-
-        const pngBytes = dataUrlToUint8Array(overlay.toDataURL('image/png'));
-        const pngImg = await outPdf.embedPng(pngBytes);
-        pdfPage.drawImage(pngImg, { x: 0, y: 0, width, height });
-      }
-
-      const editablePayload = new TextEncoder().encode(JSON.stringify({
-        version: 2,
-        paperTemplate: note.paperTemplate || 'plain',
-        pages: note.pages
-      }));
-      await outPdf.attach(editablePayload, 'trazo-editable.json', { mimeType: 'application/json' });
-      if (srcBytes) {
-        await outPdf.attach(srcBytes, 'trazo-original.pdf', { mimeType: 'application/pdf' });
-      }
-
-      const pdfBytes = await outPdf.save();
-      return new Blob([pdfBytes], { type: 'application/pdf' });
+    const hls=strokes.filter((s)=>isHL(s.tool));
+    if(hls.length){
+      const c=newCanvas(width,height),ctx=c.getContext('2d');
+      hls.forEach((s)=>drawSingleStroke(ctx,s,c.width,c.height));
+      page.drawImage(await embed(c),{x:0,y:0,width,height,blendMode:BlendMode.Multiply});
     }
-
-    async function downloadAnnotatedPdf() {
-      const note = getCurrentNote();
-      if (!note) return;
-      try {
-        showToast('Generando PDF...');
-        const blob = await buildAnnotatedPdfBlob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${(note.title || 'nota-trazo').replace(/[^a-zA-Z0-9_-]+/g, '-')}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 3000);
-        showToast('PDF descargado');
-      } catch (err) {
-        console.error(err);
-        showToast('Error al generar el PDF');
-      }
+    const pens=strokes.filter((s)=>!isHL(s.tool));
+    if(pens.length){
+      const c=newCanvas(width,height),ctx=c.getContext('2d');
+      pens.forEach((s)=>drawSingleStroke(ctx,s,c.width,c.height));
+      page.drawImage(await embed(c),{x:0,y:0,width,height});
     }
+  }
+  await out.attach(new TextEncoder().encode(JSON.stringify({version:2,paperTemplate:note.paperTemplate||'plain',pages:note.pages})),'trazo-editable.json',{mimeType:'application/json'});
+  if(srcBytes)await out.attach(srcBytes,'trazo-original.pdf',{mimeType:'application/pdf'});
+  return new Blob([await out.save()],{type:'application/pdf'});
+}
+async function downloadAnnotatedPdf(){
+  const note=getCurrentNote();if(!note)return;
+  setBusy(['btn-export-pdf'],true);
+  try{
+    showToast('Generando PDF...',8000);
+    const url=URL.createObjectURL(await buildAnnotatedPdfBlob());
+    const a=document.createElement('a');a.href=url;
+    a.download=`${(note.title||'nota-trazo').replace(/[^a-zA-Z0-9_-]+/g,'-')}.pdf`;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),3000);showToast('PDF descargado');
+  }catch(err){console.error(err);showToast('Error al generar el PDF');}
+  finally{setBusy(['btn-export-pdf'],false);}
+}
 
-    /* ================= GOOGLE DRIVE (ESTRICTO EN TRAZO PDFs) ================= */
-    function requestDriveToken(forceConsent = false) {
-      return new Promise((resolve, reject) => {
-        if (!window.google?.accounts?.oauth2) {
-          return reject(new Error('Google Identity Services no disponible'));
-        }
-        const client = google.accounts.oauth2.initTokenClient({
-          client_id: GOOGLE_CLIENT_ID,
-          scope: DRIVE_SCOPE,
-          callback: (resp) => {
-            if (resp.error) return reject(new Error(resp.error));
-            driveAccessToken = resp.access_token;
-            resolve(driveAccessToken);
-          }
-        });
-        client.requestAccessToken({ prompt: forceConsent || !driveAccessToken ? 'consent' : '' });
-      });
+/* ===== GOOGLE DRIVE ===== */
+function requestDriveToken(){
+  return new Promise((resolve,reject)=>{
+    if(!window.google?.accounts?.oauth2)return reject(new Error('Google Identity Services no disponible'));
+    const first=!localStorage.getItem(CONSENT_KEY);
+    const client=google.accounts.oauth2.initTokenClient({
+      client_id:GOOGLE_CLIENT_ID,scope:DRIVE_SCOPE,
+      callback:(resp)=>{
+        if(resp.error)return reject(new Error(resp.error));
+        driveAccessToken=resp.access_token;
+        driveTokenExpiry=Date.now()+(Number(resp.expires_in)||3600)*1000-60000;
+        try{localStorage.setItem(CONSENT_KEY,'1');}catch{}
+        resolve(driveAccessToken);
+      },
+      error_callback:(err)=>reject(new Error(err&&err.type||'popup_error'))
+    });
+    client.requestAccessToken({prompt:first?'consent':''});
+  });
+}
+async function getValidToken(){
+  if(driveAccessToken&&Date.now()<driveTokenExpiry)return driveAccessToken;
+  return requestDriveToken();
+}
+async function driveFetch(url,options={},retried=false){
+  const token=await getValidToken();
+  const res=await fetch(url,{...options,headers:{...(options.headers||{}),Authorization:`Bearer ${token}`},cache:'no-store'});
+  if(res.status===401&&!retried){driveAccessToken=null;return driveFetch(url,options,true);}
+  return res;
+}
+const escQ=(s)=>String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+async function getOrCreateDriveFolder(){
+  const q=encodeURIComponent(`name = '${escQ(DRIVE_FOLDER_NAME)}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+  const res=await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&orderBy=createdTime asc`);
+  if(res.ok){const d=await res.json();if(d.files&&d.files.length)return d.files[0].id;}
+  const c=await driveFetch('https://www.googleapis.com/drive/v3/files',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name:DRIVE_FOLDER_NAME,mimeType:'application/vnd.google-apps.folder'})
+  });
+  if(!c.ok)throw new Error('No se pudo crear la carpeta Trazo PDFs');
+  return(await c.json()).id;
+}
+async function listPdfsInTrazoFolder(folderId){
+  const q=encodeURIComponent(`'${escQ(folderId)}' in parents and mimeType = 'application/pdf' and trashed = false`);
+  const res=await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc&pageSize=100`);
+  if(!res.ok)throw new Error(`Error listando Drive (${res.status})`);
+  return(await res.json()).files||[];
+}
+
+async function savePdfToDrive(){
+  const note=getCurrentNote();if(!note)return;
+  setBusy(['btn-save-drive'],true);
+  try{
+    showToast('Sincronizando con Trazo PDFs...',15000);
+    const pdfBlob=await buildAnnotatedPdfBlob();
+    const folderId=await getOrCreateDriveFolder();
+    const safe=(note.title||'nota-trazo').trim()||'nota-trazo';
+    const fileName=safe.toLowerCase().endsWith('.pdf')?safe:`${safe}.pdf`;
+    let target=note.driveFileId||null;
+    if(!target){
+      const match=(await listPdfsInTrazoFolder(folderId)).find((f)=>normalizeName(f.name)===normalizeName(fileName));
+      if(match)target=match.id;
     }
+    const form=new FormData();
+    const meta=target?{name:fileName,mimeType:'application/pdf'}:{name:fileName,mimeType:'application/pdf',parents:[folderId]};
+    form.append('metadata',new Blob([JSON.stringify(meta)],{type:'application/json'}));
+    form.append('file',pdfBlob,fileName);
+    const url=target
+      ?`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(target)}?uploadType=multipart&fields=id,modifiedTime`
+      :'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime';
+    const up=await driveFetch(url,{method:target?'PATCH':'POST',body:form});
+    if(!up.ok)throw new Error(`Error subiendo (${up.status})`);
+    const saved=await up.json();
+    note.driveFileId=saved.id||target;
+    note.driveModifiedTime=saved.modifiedTime||null;
+    note.dirty=false;note.updatedAt=new Date().toISOString();
+    persistDriveIdForNote(note.id,note.driveFileId);
+    await saveNoteToDb(note);updateSyncPill(note);
+    showToast(`Sincronizado en ${DRIVE_FOLDER_NAME}/${fileName}`);
+  }catch(err){console.error(err);showToast('No se pudo sincronizar con Drive. Tus cambios siguen guardados localmente.');}
+  finally{setBusy(['btn-save-drive'],false);}
+}
 
-    async function driveFetch(url, options = {}, retried = false) {
-      const token = driveAccessToken || (await requestDriveToken(false));
-      const headers = { ...(options.headers || {}), Authorization: `Bearer ${token}` };
-      const res = await fetch(url, { ...options, headers, cache: 'no-store' });
-      if (res.status === 401 && !retried) {
-        driveAccessToken = null;
-        await requestDriveToken(true);
-        return driveFetch(url, options, true);
-      }
-      return res;
+// Aplica la versión remota. Si la local tiene cambios sin sincronizar, la conserva como copia.
+async function applyRemote(existing,f){
+  const dl=await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`);
+  if(!dl.ok)throw new Error('Error descargando desde Drive');
+  const parsed=await parsePdfIntoNoteData(await blobToDataUrl(await dl.blob()));
+  const title=(f.name||'PDF').replace(/\.pdf$/i,'').trim();
+  if(!existing){
+    await createNewNote(title,parsed.pages,parsed.pdfDataUrl,f.id,parsed.paperTemplate,f.modifiedTime);
+    return'new';
+  }
+  let result='updated';
+  if(existing.dirty){
+    await createNewNote(`${existing.title} (copia local)`,existing.pages,existing.pdfDataUrl,null,existing.paperTemplate);
+    result='conflict';
+  }
+  Object.assign(existing,{title,driveFileId:f.id,driveModifiedTime:f.modifiedTime,pages:parsed.pages,
+    pdfDataUrl:parsed.pdfDataUrl,paperTemplate:parsed.paperTemplate,dirty:false,
+    updatedAt:f.modifiedTime||new Date().toISOString()});
+  delete redoStacks[existing.id];
+  persistDriveIdForNote(existing.id,f.id);
+  await saveNoteToDb(existing);
+  return result;
+}
+
+async function refreshCurrentNoteFromDrive(){
+  const note=getCurrentNote();if(!note)return;
+  setBusy(['btn-refresh-note-drive'],true);
+  try{
+    showToast('Buscando última versión en Trazo PDFs...',10000);
+    const files=await listPdfsInTrazoFolder(await getOrCreateDriveFolder());
+    const f=files.find((x)=>x.id===note.driveFileId)||(!note.driveFileId&&files.find((x)=>normalizeName(x.name)===normalizeName(note.title)));
+    if(!f){showToast('Esta nota todavía no existe en Trazo PDFs');return;}
+    if(!note.dirty&&note.driveModifiedTime&&note.driveModifiedTime===f.modifiedTime){showToast('Ya tenés la última versión');return;}
+    if(note.dirty&&!confirm('Tenés cambios locales sin sincronizar. Se guardarán como "(copia local)" y esta nota se reemplazará por la de Drive. ¿Continuar?'))return;
+    const r=await applyRemote(note,f);
+    await openNote(note.id);
+    showToast(r==='conflict'?'Actualizada. Tu versión local quedó como copia':'Nota actualizada desde Drive');
+  }catch(err){console.error(err);showToast('No se pudo actualizar esta nota desde Drive');}
+  finally{setBusy(['btn-refresh-note-drive'],false);}
+}
+
+async function refreshAllFromDrive(){
+  setBusy(['btn-refresh-all-drive'],true);
+  try{
+    showToast('Actualizando desde Trazo PDFs...',15000);
+    const files=await listPdfsInTrazoFolder(await getOrCreateDriveFolder());
+    if(!files.length){showToast(`No hay PDFs en "${DRIVE_FOLDER_NAME}"`);return;}
+    let n=0,u=0,c=0,s=0;
+    for(const f of files){
+      const title=normalizeName(f.name);
+      const existing=state.notes.find((x)=>x.driveFileId===f.id)||state.notes.find((x)=>!x.driveFileId&&normalizeName(x.title)===title);
+      if(existing&&!existing.dirty&&existing.driveModifiedTime&&existing.driveModifiedTime===f.modifiedTime){s++;continue;}
+      try{
+        const r=await applyRemote(existing,f);
+        if(r==='new')n++;else if(r==='conflict'){u++;c++;}else u++;
+      }catch(err){console.warn('Falló',f.name,err);}
     }
+    state.notes.sort((a,b)=>new Date(b.updatedAt||0)-new Date(a.updatedAt||0));
+    renderNotesGrid();
+    showToast(`${n} nuevo(s), ${u} actualizado(s), ${s} sin cambios${c?`, ${c} copia(s) local(es) conservada(s)`:''}`,6000);
+  }catch(err){console.error(err);showToast('No se pudo actualizar desde Drive');}
+  finally{setBusy(['btn-refresh-all-drive'],false);}
+}
 
-    async function getOrCreateDriveFolder() {
-      const q = encodeURIComponent(
-        `name = '${DRIVE_FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`
-      );
-      const res = await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&orderBy=createdTime asc`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.files && data.files.length > 0) return data.files[0].id;
-      }
-      const createRes = await driveFetch('https://www.googleapis.com/drive/v3/files', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: DRIVE_FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' })
-      });
-      if (!createRes.ok) throw new Error('No se pudo crear la carpeta Trazo PDFs');
-      return (await createRes.json()).id;
-    }
+/* ===== EVENTOS UI ===== */
+$('btn-new-blank').addEventListener('click',async()=>{openNote((await createNewNote('Nota A4',[createBlankPage()])).id);});
+$('btn-upload-pdf').addEventListener('click',()=>{pdfFileInput.value='';pdfFileInput.click();});
+pdfFileInput.addEventListener('change',(e)=>{const f=e.target.files&&e.target.files[0];if(f)handlePdfUpload(f);});
+$('btn-refresh-all-drive').addEventListener('click',refreshAllFromDrive);
+$('search-input').addEventListener('input',(e)=>{state.filter=e.target.value;renderNotesGrid();});
 
-    async function listPdfsInTrazoFolder(folderId) {
-      const q = encodeURIComponent(`'${folderId}' in parents and mimeType = 'application/pdf' and trashed = false`);
-      const res = await driveFetch(
-        `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc&pageSize=100`
-      );
-      if (!res.ok) throw new Error(`Error listando Drive (${res.status})`);
-      return (await res.json()).files || [];
-    }
+$('btn-back-home').addEventListener('click',async()=>{
+  flushSaves();++renderId;
+  if(pageObserver)pageObserver.disconnect();
+  if(state.pdfDoc){try{await state.pdfDoc.destroy();}catch{}state.pdfDoc=null;}
+  state.currentNoteId=null;state.pageViews=[];pagesStack.innerHTML='';
+  renderNotesGrid();editorView.classList.add('hidden');homeView.classList.remove('hidden');
+});
+noteTitleInput.addEventListener('input',()=>{const n=getCurrentNote();if(n){n.title=noteTitleInput.value;markNoteDirty(n);}});
+selectWidth.addEventListener('change',()=>{state.widthScale=parseFloat(selectWidth.value)||.55;});
+selectPaper.addEventListener('change',async()=>{
+  const n=getCurrentNote();if(!n)return;
+  n.paperTemplate=selectPaper.value;markNoteDirty(n);await renderAllPages();
+});
+$('btn-add-page').addEventListener('click',async()=>{
+  const n=getCurrentNote();if(!n)return;
+  n.pages.push(createBlankPage());markNoteDirty(n);await renderAllPages();
+  state.pageViews[state.pageViews.length-1]?.stage.scrollIntoView({behavior:'smooth'});
+});
+$('btn-del-page').addEventListener('click',async()=>{
+  const n=getCurrentNote();if(!n)return;
+  if(n.pages.length<2){showToast('La nota necesita al menos una página');return;}
+  if(n.pdfDataUrl){showToast('No se pueden borrar páginas de un PDF importado');return;}
+  const i=state.currentPageIndex;
+  if(!confirm(`¿Borrar la página ${i+1}? Esta acción no se puede deshacer.`))return;
+  n.pages.splice(i,1);state.currentPageIndex=Math.max(0,i-1);
+  delete redoStacks[n.id];markNoteDirty(n);await renderAllPages();
+});
+const goTo=(i)=>{state.currentPageIndex=i;state.pageViews[i]?.stage.scrollIntoView({behavior:'smooth'});updatePageIndicator();};
+$('btn-prev-page').addEventListener('click',()=>{if(state.currentPageIndex>0)goTo(state.currentPageIndex-1);});
+$('btn-next-page').addEventListener('click',()=>{if(state.currentPageIndex<state.pageViews.length-1)goTo(state.currentPageIndex+1);});
+function askPage(){
+  const n=getCurrentNote();if(!n||n.pages.length<2)return;
+  const t=parseInt(prompt(`Ir a la página (1 - ${n.pages.length}):`,String(state.currentPageIndex+1)),10);
+  if(!isNaN(t)&&t>=1&&t<=n.pages.length)goTo(t-1);
+}
+pageIndicator.addEventListener('click',askPage);
+pageIndicator.addEventListener('keydown',(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();askPage();}});
 
-    async function savePdfToDrive() {
-      const note = getCurrentNote();
-      if (!note) return;
-      try {
-        showToast('Sincronizando con Trazo PDFs...');
-        const pdfBlob = await buildAnnotatedPdfBlob();
-        const folderId = await getOrCreateDriveFolder();
-        const safeTitle = (note.title || 'nota-trazo').trim() || 'nota-trazo';
-        const fileName = safeTitle.toLowerCase().endsWith('.pdf') ? safeTitle : `${safeTitle}.pdf`;
+async function setZoom(z){
+  state.zoom=Math.min(2.2,Math.max(.6,+z.toFixed(2)));
+  btnZoomReset.textContent=`${Math.round(state.zoom*100)}%`;
+  await renderAllPages();
+}
+$('btn-zoom-in').addEventListener('click',()=>setZoom(state.zoom+.2));
+$('btn-zoom-out').addEventListener('click',()=>setZoom(state.zoom-.2));
+btnZoomReset.addEventListener('click',()=>setZoom(1));
 
-        let targetFileId = note.driveFileId || null;
-        if (!targetFileId) {
-          const existingFiles = await listPdfsInTrazoFolder(folderId);
-          const match = existingFiles.find((f) => normalizeName(f.name) === normalizeName(fileName));
-          if (match) targetFileId = match.id;
-        }
+document.querySelectorAll('.tool-btn[data-tool]').forEach((btn)=>btn.addEventListener('click',()=>{
+  document.querySelectorAll('.tool-btn[data-tool]').forEach((b)=>{b.classList.remove('active');b.setAttribute('aria-pressed','false');});
+  btn.classList.add('active');btn.setAttribute('aria-pressed','true');state.tool=btn.dataset.tool;
+}));
+document.querySelectorAll('.color-swatch').forEach((sw)=>sw.addEventListener('click',()=>{
+  document.querySelectorAll('.color-swatch').forEach((s)=>s.classList.remove('active'));
+  sw.classList.add('active');state.color=sw.dataset.color;
+}));
 
-        const form = new FormData();
-        const metadata = targetFileId
-          ? { name: fileName, mimeType: 'application/pdf' }
-          : { name: fileName, mimeType: 'application/pdf', parents: [folderId] };
+function undo(){
+  const n=getCurrentNote();if(!n)return;
+  const pd=n.pages[state.currentPageIndex],view=state.pageViews[state.currentPageIndex];
+  if(!pd||!pd.strokes.length)return;
+  const rs=(redoStacks[n.id]=redoStacks[n.id]||{});
+  (rs[state.currentPageIndex]=rs[state.currentPageIndex]||[]).push(pd.strokes.pop());
+  if(view)redrawStrokesCanvas(view,pd);markNoteDirty(n);
+}
+function redo(){
+  const n=getCurrentNote();if(!n)return;
+  const stack=redoStacks[n.id]&&redoStacks[n.id][state.currentPageIndex];
+  const pd=n.pages[state.currentPageIndex],view=state.pageViews[state.currentPageIndex];
+  if(!stack||!stack.length||!pd)return;
+  pd.strokes.push(stack.pop());
+  if(view)redrawStrokesCanvas(view,pd);markNoteDirty(n);
+}
+$('btn-undo').addEventListener('click',undo);
+$('btn-redo').addEventListener('click',redo);
+$('btn-palm-mode').addEventListener('click',(e)=>{
+  state.palmOnly=!state.palmOnly;
+  e.currentTarget.textContent=state.palmOnly?'Solo lápiz: ON':'Solo lápiz: OFF';
+  e.currentTarget.classList.toggle('active',state.palmOnly);
+  scrollArea.classList.toggle('palm-only',state.palmOnly);
+  showToast(state.palmOnly?'Solo lápiz: bloquea 1 dedo/palma':'1 dedo desplaza, lápiz escribe');
+});
+$('btn-export-pdf').addEventListener('click',downloadAnnotatedPdf);
+$('btn-save-drive').addEventListener('click',savePdfToDrive);
+$('btn-refresh-note-drive').addEventListener('click',refreshCurrentNoteFromDrive);
 
-        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-        form.append('file', pdfBlob, fileName);
+// Atajos de teclado
+document.addEventListener('keydown',(e)=>{
+  if(editorView.classList.contains('hidden')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
+  const mod=e.ctrlKey||e.metaKey;
+  if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();}
+  else if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();redo();}
+  else if(mod&&e.key.toLowerCase()==='s'){e.preventDefault();savePdfToDrive();}
+  else if(!mod&&/^[1-5]$/.test(e.key)){document.querySelectorAll('.tool-btn[data-tool]')[+e.key-1]?.click();}
+});
 
-        const url = targetFileId
-          ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(targetFileId)}?uploadType=multipart`
-          : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-
-        const uploadRes = await driveFetch(url, {
-          method: targetFileId ? 'PATCH' : 'POST',
-          body: form
-        });
-
-        if (!uploadRes.ok) throw new Error(`Error subiendo (${uploadRes.status})`);
-        const saved = await uploadRes.json();
-
-        note.driveFileId = saved.id || targetFileId;
-        note.dirty = false;
-        note.updatedAt = new Date().toISOString();
-        persistDriveIdForNote(note.id, note.driveFileId);
-        await saveNoteToDb(note);
-        updateSyncPill(note);
-        showToast(`Sincronizado en ${DRIVE_FOLDER_NAME}/${fileName}`);
-      } catch (err) {
-        console.error(err);
-        showToast('No se pudo sincronizar con Drive. Tus cambios siguen guardados localmente.');
-      }
-    }
-
-    async function refreshCurrentNoteFromDrive() {
-      const note = getCurrentNote();
-      if (!note) return;
-      if (note.dirty) {
-        const ok = confirm('Tenés cambios locales SIN SINCRONIZAR en esta nota. Si actualizás desde Drive ahora, se van a perder. ¿Continuar igual?');
-        if (!ok) return;
-      }
-      try {
-        showToast('Buscando última versión en Trazo PDFs...');
-        const folderId = await getOrCreateDriveFolder();
-        let fileId = note.driveFileId;
-        if (!fileId) {
-          const files = await listPdfsInTrazoFolder(folderId);
-          const match = files.find((f) => normalizeName(f.name) === normalizeName(note.title));
-          if (match) fileId = match.id;
-        }
-        if (!fileId) {
-          showToast('Esta nota todavía no existe en Trazo PDFs');
-          return;
-        }
-
-        const dlRes = await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`);
-        if (!dlRes.ok) throw new Error('Error descargando desde Drive');
-        const dataUrl = await blobToDataUrl(await dlRes.blob());
-        const parsed = await parsePdfIntoNoteData(dataUrl);
-
-        note.driveFileId = fileId;
-        note.pages = parsed.pages;
-        note.pdfDataUrl = parsed.pdfDataUrl;
-        note.paperTemplate = parsed.paperTemplate;
-        note.dirty = false;
-        note.updatedAt = new Date().toISOString();
-        persistDriveIdForNote(note.id, fileId);
-        await saveNoteToDb(note);
-        await openNote(note.id);
-        showToast('Nota actualizada desde Drive');
-      } catch (err) {
-        console.error(err);
-        showToast('No se pudo actualizar esta nota desde Drive');
-      }
-    }
-
-    async function refreshAllFromDrive() {
-      const dirtyNotes = state.notes.filter((n) => n.dirty);
-      if (dirtyNotes.length > 0) {
-        const ok = confirm(
-          `Tenés ${dirtyNotes.length} nota(s) con cambios locales SIN SINCRONIZAR. Actualizar desde Drive puede sobrescribirlas. ¿Querés continuar igual?`
-        );
-        if (!ok) return;
-      }
-      try {
-        showToast('Actualizando desde Trazo PDFs...');
-        const folderId = await getOrCreateDriveFolder();
-        const files = await listPdfsInTrazoFolder(folderId);
-        if (!files.length) {
-          showToast(`No hay PDFs en "${DRIVE_FOLDER_NAME}"`);
-          return;
-        }
-
-        let imported = 0, updated = 0;
-        for (const f of files) {
-          const title = (f.name || 'PDF').replace(/\.pdf$/i, '').trim();
-          const existing = state.notes.find(
-            (n) => n.driveFileId === f.id || normalizeName(n.title) === normalizeName(title)
-          );
-
-          const dlRes = await driveFetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`);
-          if (!dlRes.ok) continue;
-
-          const dataUrl = await blobToDataUrl(await dlRes.blob());
-          const parsed = await parsePdfIntoNoteData(dataUrl);
-
-          if (existing) {
-            existing.title = title;
-            existing.driveFileId = f.id;
-            existing.pages = parsed.pages;
-            existing.pdfDataUrl = parsed.pdfDataUrl;
-            existing.paperTemplate = parsed.paperTemplate;
-            existing.dirty = false;
-            existing.updatedAt = f.modifiedTime || new Date().toISOString();
-            persistDriveIdForNote(existing.id, f.id);
-            await saveNoteToDb(existing);
-            updated++;
-          } else {
-            await createNewNote(title, parsed.pages, parsed.pdfDataUrl, f.id, parsed.paperTemplate);
-            imported++;
-          }
-        }
-
-        state.notes.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
-        renderNotesGrid();
-        showToast(`Trazo PDFs: ${imported} nuevo(s), ${updated} actualizado(s)`);
-      } catch (err) {
-        console.error(err);
-        showToast('No se pudo actualizar desde Drive');
-      }
-    }
-
-    /* ================= EVENTOS UI ================= */
-    document.getElementById('btn-new-blank').addEventListener('click', async () => {
-      const note = await createNewNote('Nota A4', [createBlankPage('portrait')]);
-      await openNote(note.id);
-    });
-
-    document.getElementById('btn-upload-pdf').addEventListener('click', () => {
-      pdfFileInput.value = '';
-      pdfFileInput.click();
-    });
-
-    pdfFileInput.addEventListener('change', async (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (file) await handlePdfUpload(file);
-    });
-
-    document.getElementById('btn-refresh-all-drive').addEventListener('click', refreshAllFromDrive);
-
-    document.getElementById('btn-back-home').addEventListener('click', async () => {
-      if (state.pdfDoc) {
-        try { await state.pdfDoc.destroy(); } catch {}
-        state.pdfDoc = null;
-      }
-      state.currentNoteId = null;
-      renderNotesGrid();
-      editorView.classList.add('hidden');
-      homeView.classList.remove('hidden');
-    });
-
-    noteTitleInput.addEventListener('input', async () => {
-      const note = getCurrentNote();
-      if (!note) return;
-      note.title = noteTitleInput.value;
-      await markNoteDirty(note);
-    });
-
-    selectWidth.addEventListener('change', () => {
-      state.widthScale = parseFloat(selectWidth.value) || 0.55;
-    });
-
-    selectPaper.addEventListener('change', async () => {
-      const note = getCurrentNote();
-      if (!note) return;
-      note.paperTemplate = selectPaper.value;
-      await markNoteDirty(note);
-      await renderAllPages();
-    });
-
-    document.getElementById('btn-add-page').addEventListener('click', async () => {
-      const note = getCurrentNote();
-      if (!note) return;
-      note.pages.push(createBlankPage('portrait'));
-      await markNoteDirty(note);
-      await renderAllPages();
-      const lastView = state.pageViews[state.pageViews.length - 1];
-      if (lastView) lastView.stage.scrollIntoView({ behavior: 'smooth' });
-    });
-
-    document.getElementById('btn-prev-page').addEventListener('click', () => {
-      if (state.currentPageIndex > 0) {
-        state.currentPageIndex--;
-        state.pageViews[state.currentPageIndex]?.stage.scrollIntoView({ behavior: 'smooth' });
-        updatePageIndicator();
-      }
-    });
-
-    document.getElementById('btn-next-page').addEventListener('click', () => {
-      if (state.currentPageIndex < state.pageViews.length - 1) {
-        state.currentPageIndex++;
-        state.pageViews[state.currentPageIndex]?.stage.scrollIntoView({ behavior: 'smooth' });
-        updatePageIndicator();
-      }
-    });
-
-    pageIndicator.addEventListener('click', () => {
-      const note = getCurrentNote();
-      if (!note || note.pages.length < 2) return;
-      const input = prompt(`Ir a la página (1 - ${note.pages.length}):`, String(state.currentPageIndex + 1));
-      const target = parseInt(input, 10);
-      if (!isNaN(target) && target >= 1 && target <= note.pages.length) {
-        state.currentPageIndex = target - 1;
-        state.pageViews[state.currentPageIndex]?.stage.scrollIntoView({ behavior: 'smooth' });
-        updatePageIndicator();
-      }
-    });
-
-    document.getElementById('btn-zoom-in').addEventListener('click', async () => {
-      state.zoom = Math.min(2.2, +(state.zoom + 0.2).toFixed(2));
-      btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
-      await renderAllPages();
-    });
-
-    document.getElementById('btn-zoom-out').addEventListener('click', async () => {
-      state.zoom = Math.max(0.6, +(state.zoom - 0.2).toFixed(2));
-      btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
-      await renderAllPages();
-    });
-
-    btnZoomReset.addEventListener('click', async () => {
-      state.zoom = 1;
-      btnZoomReset.textContent = '100%';
-      await renderAllPages();
-    });
-
-    document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        state.tool = btn.dataset.tool;
-      });
-    });
-
-    document.querySelectorAll('.color-swatch').forEach((swatch) => {
-      swatch.addEventListener('click', () => {
-        document.querySelectorAll('.color-swatch').forEach((s) => s.classList.remove('active'));
-        swatch.classList.add('active');
-        state.color = swatch.dataset.color;
-      });
-    });
-
-    document.getElementById('btn-undo').addEventListener('click', async () => {
-      const note = getCurrentNote();
-      if (!note) return;
-      const pageData = note.pages[state.currentPageIndex];
-      const view = state.pageViews[state.currentPageIndex];
-      if (pageData && pageData.strokes.length > 0) {
-        pageData.strokes.pop();
-        if (view) redrawStrokesCanvas(view, pageData);
-        await markNoteDirty(note);
-      }
-    });
-
-    document.getElementById('btn-palm-mode').addEventListener('click', (e) => {
-      state.palmOnly = !state.palmOnly;
-      e.currentTarget.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
-      e.currentTarget.classList.toggle('active', state.palmOnly);
-      scrollArea.classList.toggle('palm-only', state.palmOnly);
-      showToast(state.palmOnly ? 'Solo lápiz: bloquea 1 dedo/palma' : '1 dedo desplaza, lápiz escribe');
-    });
-
-    document.getElementById('btn-export-pdf').addEventListener('click', downloadAnnotatedPdf);
-    document.getElementById('btn-save-drive').addEventListener('click', savePdfToDrive);
-    document.getElementById('btn-refresh-note-drive').addEventListener('click', refreshCurrentNoteFromDrive);
-
-    (async () => {
-      await loadAllNotesFromDb();
-      renderNotesGrid();
-    })();
-  </script>
+(async()=>{await loadAllNotesFromDb();renderNotesGrid();})();
+</script>
 </body>
 </html>
