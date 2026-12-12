@@ -1244,3 +1244,199 @@
       const S = 2;
       const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w * S); c.height = Math.round(h * S); return c; };
       const embed = async (c) => out.embedPng(dataUrlToUint8Array(c.toDataURL('image/png')));
+
+      for (let i = 0; i < note.pages.length; i++) {
+        const pd = note.pages[i];
+        let page; const hasSrc = src && i < src.getPageCount();
+        if (hasSrc) { const [cp] = await out.copyPages(src, [i]); page = out.addPage(cp); }
+        else { const s = getPageLogicalSize(pd); page = out.addPage([s.width, s.height]); }
+        const { width, height } = page.getSize();
+        const strokes = pd.strokes || [];
+
+        if (!hasSrc) {
+          const base = newCanvas(width, height);
+          drawPaperTemplate(base.getContext('2d'), base.width, base.height, note.paperTemplate || 'plain');
+          page.drawImage(await embed(base), { x: 0, y: 0, width, height });
+        }
+        const hls = strokes.filter((s) => isHL(s.tool));
+        if (hls.length) {
+          const c = newCanvas(width, height), ctx = c.getContext('2d');
+          hls.forEach((s) => drawSingleStroke(ctx, s, c.width, c.height));
+          page.drawImage(await embed(c), { x: 0, y: 0, width, height, blendMode: BlendMode.Multiply });
+        }
+        const pens = strokes.filter((s) => !isHL(s.tool));
+        if (pens.length) {
+          const c = newCanvas(width, height), ctx = c.getContext('2d');
+          pens.forEach((s) => drawSingleStroke(ctx, s, c.width, c.height));
+          page.drawImage(await embed(c), { x: 0, y: 0, width, height });
+        }
+      }
+      await out.attach(new TextEncoder().encode(JSON.stringify({ version: 2, paperTemplate: note.paperTemplate || 'plain', pages: note.pages })), 'trazo-editable.json', { mimeType: 'application/json' });
+      if (srcBytes) await out.attach(srcBytes, 'trazo-original.pdf', { mimeType: 'application/pdf' });
+      return new Blob([await out.save()], { type: 'application/pdf' });
+    }
+
+    async function downloadAnnotatedPdf() {
+      const note = getCurrentNote(); if (!note) return;
+      setBusy(['btn-export-pdf'], true);
+      try {
+        showToast('Generando PDF...', 8000);
+        const url = URL.createObjectURL(await buildAnnotatedPdfBlob());
+        const a = document.createElement('a'); a.href = url;
+        a.download = `${(note.title || 'nota-trazo').replace(/[^a-zA-Z0-9_-]+/g, '-')}.pdf`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
+        showToast('PDF descargado');
+      } catch (err) { console.error(err); showToast('Error al generar el PDF'); }
+      finally { setBusy(['btn-export-pdf'], false); }
+    }
+
+    /* ===== EVENTOS UI ===== */
+    $('btn-new-blank').addEventListener('click', async () => { openNote((await createNewNote('Nota A4', [createBlankPage()])).id); });
+    $('btn-upload-pdf').addEventListener('click', () => { pdfFileInput.value = ''; pdfFileInput.click(); });
+    pdfFileInput.addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f) handlePdfUpload(f); });
+    btnAuthLogin.addEventListener('click', loginWithGoogle);
+    btnAuthLogout.addEventListener('click', async () => {
+      flushSaves();
+      await signOut(auth);
+      showToast('Sesión cerrada');
+    });
+    btnSyncAll.addEventListener('click', syncAllPending);
+    $('search-input').addEventListener('input', (e) => { state.filter = e.target.value; renderNotesGrid(); });
+
+    $('btn-back-home').addEventListener('click', async () => {
+      flushSaves(); ++renderId;
+      if (pageObserver) pageObserver.disconnect();
+      state.pageViews.forEach(freePage);
+      if (state.pdfDoc) { try { await state.pdfDoc.destroy(); } catch {} state.pdfDoc = null; }
+      state.currentNoteId = null; state.pageViews = []; pagesStack.innerHTML = '';
+      renderNotesGrid(); editorView.classList.add('hidden'); homeView.classList.remove('hidden');
+    });
+
+    noteTitleInput.addEventListener('input', () => {
+      const n = getCurrentNote();
+      if (n) { n.title = noteTitleInput.value; markNoteDirty(n); }
+    });
+    selectWidth.addEventListener('change', () => { state.widthScale = parseFloat(selectWidth.value) || 0.55; });
+    selectPaper.addEventListener('change', async () => {
+      const n = getCurrentNote(); if (!n) return;
+      n.paperTemplate = selectPaper.value; markNoteDirty(n); await renderAllPages();
+    });
+
+    // Agrega SOLO la hoja nueva al final sin reconstruir todo el DOM (evita pantalla negra)
+    $('btn-add-page').addEventListener('click', async () => {
+      const n = getCurrentNote(); if (!n) return;
+      const newPage = createBlankPage();
+      const newIndex = n.pages.length;
+      n.pages.push(newPage);
+      markNoteDirty(n);
+
+      const { cssWidth, dpr } = getCurrentLayoutMetrics();
+      const view = createPageView(newPage, newIndex, cssWidth, dpr);
+      if (pageObserver) pageObserver.observe(view.stage);
+      await renderPage(view, renderId);
+      state.currentPageIndex = newIndex;
+      updatePageIndicator();
+      view.stage.scrollIntoView({ behavior: 'smooth' });
+    });
+
+    $('btn-del-page').addEventListener('click', async () => {
+      const n = getCurrentNote(); if (!n) return;
+      if (n.pages.length < 2) { showToast('La nota necesita al menos una página'); return; }
+      const i = state.currentPageIndex;
+      if (state.pdfDoc && i < state.pdfDoc.numPages) {
+        showToast('No se pueden borrar páginas originales de un PDF'); return;
+      }
+      if (!confirm(`¿Borrar la página ${i + 1}? Esta acción no se puede deshacer.`)) return;
+      n.pages.splice(i, 1);
+      state.currentPageIndex = Math.max(0, i - 1);
+      delete redoStacks[n.id];
+      markNoteDirty(n);
+      await renderAllPages();
+    });
+
+    const goTo = (i) => {
+      state.currentPageIndex = i;
+      state.pageViews[i]?.stage.scrollIntoView({ behavior: 'smooth' });
+      updatePageIndicator();
+    };
+    $('btn-prev-page').addEventListener('click', () => { if (state.currentPageIndex > 0) goTo(state.currentPageIndex - 1); });
+    $('btn-next-page').addEventListener('click', () => { if (state.currentPageIndex < state.pageViews.length - 1) goTo(state.currentPageIndex + 1); });
+    function askPage() {
+      const n = getCurrentNote(); if (!n || n.pages.length < 2) return;
+      const t = parseInt(prompt(`Ir a la página (1 - ${n.pages.length}):`, String(state.currentPageIndex + 1)), 10);
+      if (!isNaN(t) && t >= 1 && t <= n.pages.length) goTo(t - 1);
+    }
+    pageIndicator.addEventListener('click', askPage);
+    pageIndicator.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); askPage(); } });
+
+    async function setZoom(z) {
+      state.zoom = Math.min(2.2, Math.max(0.6, +z.toFixed(2)));
+      btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
+      await renderAllPages();
+    }
+    $('btn-zoom-in').addEventListener('click', () => setZoom(state.zoom + 0.2));
+    $('btn-zoom-out').addEventListener('click', () => setZoom(state.zoom - 0.2));
+    btnZoomReset.addEventListener('click', () => setZoom(1));
+
+    document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => btn.addEventListener('click', () => {
+      document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+      btn.classList.add('active'); btn.setAttribute('aria-pressed', 'true'); state.tool = btn.dataset.tool;
+    }));
+    document.querySelectorAll('.color-swatch').forEach((sw) => sw.addEventListener('click', () => {
+      document.querySelectorAll('.color-swatch').forEach((s) => s.classList.remove('active'));
+      sw.classList.add('active'); state.color = sw.dataset.color;
+    }));
+
+    function undo() {
+      const n = getCurrentNote(); if (!n) return;
+      const pd = n.pages[state.currentPageIndex], view = state.pageViews[state.currentPageIndex];
+      if (!pd || !pd.strokes.length) return;
+      const rs = (redoStacks[n.id] = redoStacks[n.id] || {});
+      (rs[state.currentPageIndex] = rs[state.currentPageIndex] || []).push(pd.strokes.pop());
+      if (view) redrawStrokesCanvas(view, pd);
+      markNoteDirty(n);
+    }
+    function redo() {
+      const n = getCurrentNote(); if (!n) return;
+      const stack = redoStacks[n.id] && redoStacks[n.id][state.currentPageIndex];
+      const pd = n.pages[state.currentPageIndex], view = state.pageViews[state.currentPageIndex];
+      if (!stack || !stack.length || !pd) return;
+      pd.strokes.push(stack.pop());
+      if (view) redrawStrokesCanvas(view, pd);
+      markNoteDirty(n);
+    }
+    $('btn-undo').addEventListener('click', undo);
+    $('btn-redo').addEventListener('click', redo);
+
+    $('btn-palm-mode').addEventListener('click', (e) => {
+      state.palmOnly = !state.palmOnly;
+      e.currentTarget.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
+      e.currentTarget.classList.toggle('active', state.palmOnly);
+      scrollArea.classList.toggle('palm-only', state.palmOnly);
+      showToast(state.palmOnly ? 'Solo lápiz: usá 2 dedos para mover la hoja' : '1 dedo desplaza, lápiz escribe');
+    });
+
+    $('btn-export-pdf').addEventListener('click', downloadAnnotatedPdf);
+    $('btn-sync-now').addEventListener('click', async () => {
+      if (!currentUser) { await loginWithGoogle(); return; }
+      const n = getCurrentNote();
+      if (n) await syncNoteToCloud(n, false);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (editorView.classList.contains('hidden') || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+      else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+      else if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); const n = getCurrentNote(); if (n && currentUser) syncNoteToCloud(n, false); }
+      else if (!mod && /^[1-5]$/.test(e.key)) { document.querySelectorAll('.tool-btn[data-tool]')[+e.key - 1]?.click(); }
+    });
+
+    (async () => {
+      await loadAllNotesFromDb();
+      renderNotesGrid();
+    })();
+  </script>
+</body>
+</html>
