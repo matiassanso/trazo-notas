@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Trazo Notes by Membrillo Studio</title>
+  <title>Trazo by Membrillo Studio</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       /* Paleta institucional Membrillo Studio */
@@ -40,8 +40,8 @@
       --paper-bg: #FCFBF8;
 
       /* Fuentes */
-      --font-serif: "Cormorant Garamond", Georgia, serif;
-      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-serif: "Lora", Georgia, serif;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -53,6 +53,8 @@
         var(--bg-app);
       color: var(--text-main);
       font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
       overflow: hidden;
     }
 
@@ -82,8 +84,8 @@
     .brand-title {
       margin: 0;
       font-family: var(--font-serif);
-      font-size: 1.75rem; font-weight: 600;
-      letter-spacing: 0.01em; line-height: 1;
+      font-size: 1.6rem; font-weight: 600;
+      letter-spacing: -0.01em; line-height: 1.05;
       color: var(--text-main);
     }
     .brand-by {
@@ -162,7 +164,7 @@
 
     .note-title {
       margin: 0; font-family: var(--font-serif);
-      font-size: 1.25rem; font-weight: 600; line-height: 1.25;
+      font-size: 1.12rem; font-weight: 600; line-height: 1.35;
       word-break: break-word; color: var(--text-main);
     }
     .note-meta { margin: 5px 0 0; font-size: 0.75rem; color: var(--text-muted); }
@@ -176,7 +178,7 @@
       max-width: 460px; margin: 0 auto;
     }
     .empty-state h2 {
-      font-family: var(--font-serif); font-size: 1.6rem; font-weight: 500;
+      font-family: var(--font-serif); font-size: 1.5rem; font-weight: 500;
       color: var(--text-main); margin: 0 0 8px;
     }
 
@@ -378,6 +380,7 @@
         </select>
         <button id="btn-undo" class="tool-btn" type="button">Deshacer</button>
         <button id="btn-redo" class="tool-btn" type="button">Rehacer</button>
+        <button id="btn-stabilizer" class="tool-btn active" type="button">Letra fluida: ON</button>
         <button id="btn-palm-mode" class="tool-btn" type="button">Solo lápiz: OFF</button>
         <button id="btn-zoom-out" class="tool-btn" type="button" aria-label="Alejar">-</button>
         <button id="btn-zoom-reset" class="tool-btn" type="button">100%</button>
@@ -439,6 +442,7 @@
       widthScale: 0.55,
       zoom: 1,
       palmOnly: false,
+      stabilizer: true,
       pdfDoc: null,
       pageViews: [],
       filter: ''
@@ -680,6 +684,43 @@
       return joined || null;
     }
 
+    function compactPages(pages) {
+      return (pages || []).map((p) => ({
+        ...p,
+        strokes: (p.strokes || []).map((s) => ({
+          ...s,
+          points: (s.points || []).map((pt) => ({
+            x: Math.round(pt.x * 10000) / 10000,
+            y: Math.round(pt.y * 10000) / 10000,
+            pressure: Math.round((pt.pressure || 0.5) * 100) / 100
+          }))
+        }))
+      }));
+    }
+
+    async function uploadPageChunks(uid, noteId, pagesJson) {
+      const total = Math.ceil(pagesJson.length / PDF_CHUNK_SIZE);
+      for (let i = 0; i < total; i += 5) {
+        const batch = writeBatch(fsDb);
+        for (let j = i; j < Math.min(i + 5, total); j++) {
+          const ref = doc(fsDb, 'users', uid, 'notes', noteId, 'pageChunks', String(j));
+          batch.set(ref, { index: j, data: pagesJson.slice(j * PDF_CHUNK_SIZE, (j + 1) * PDF_CHUNK_SIZE) });
+        }
+        await batch.commit();
+      }
+      return total;
+    }
+
+    async function downloadPageChunks(uid, noteId, expectedCount) {
+      const snap = await getDocs(collection(fsDb, 'users', uid, 'notes', noteId, 'pageChunks'));
+      const arr = [];
+      snap.forEach((d) => {
+        const v = d.data();
+        if (!expectedCount || v.index < expectedCount) arr[v.index] = v.data;
+      });
+      return arr.join('');
+    }
+
     const syncingIds = new Set();
 
     async function syncNoteToCloud(note, silent = false) {
@@ -692,11 +733,15 @@
           if (!silent) showToast('Subiendo PDF a la nube...', 8000);
           await uploadPdfChunks(uid, note);
         }
-        const pagesJson = JSON.stringify(note.pages || []);
-        if (pagesJson.length > 900000) {
-          showToast('Esta nota tiene demasiados trazos para sincronizar en un solo documento.');
-          return;
+        const pagesJson = JSON.stringify(compactPages(note.pages || []));
+        let inlinePagesJson = pagesJson;
+        let pageChunkCount = 0;
+
+        if (pagesJson.length > 400000) {
+          pageChunkCount = await uploadPageChunks(uid, note.id, pagesJson);
+          inlinePagesJson = '';
         }
+
         const ref = doc(fsDb, 'users', uid, 'notes', note.id);
         await setDoc(ref, {
           id: note.id,
@@ -705,7 +750,8 @@
           paperTemplate: note.paperTemplate || 'plain',
           hasPdf: !!(note.pdfDataUrl || note.hasPdf),
           pdfChunkCount: note.pdfChunkCount || 0,
-          pagesJson
+          pageChunkCount,
+          pagesJson: inlinePagesJson
         }, { merge: true });
 
         note.dirty = false;
@@ -726,11 +772,13 @@
       if (!currentUser) return;
       try {
         const uid = currentUser.uid;
-        const chunksSnap = await getDocs(collection(fsDb, 'users', uid, 'notes', noteId, 'pdfChunks'));
-        if (!chunksSnap.empty) {
-          const batch = writeBatch(fsDb);
-          chunksSnap.forEach((d) => batch.delete(d.ref));
-          await batch.commit();
+        for (const sub of ['pdfChunks', 'pageChunks']) {
+          const snap = await getDocs(collection(fsDb, 'users', uid, 'notes', noteId, sub));
+          if (!snap.empty) {
+            const batch = writeBatch(fsDb);
+            snap.forEach((d) => batch.delete(d.ref));
+            await batch.commit();
+          }
         }
         await deleteDoc(doc(fsDb, 'users', uid, 'notes', noteId));
       } catch (err) {
@@ -746,10 +794,18 @@
         for (const docSnap of snap.docs) {
           const remote = docSnap.data();
           const local = state.notes.find((n) => n.id === remote.id);
-          let remotePages = [createBlankPage()];
-          try { if (remote.pagesJson) remotePages = JSON.parse(remote.pagesJson); } catch {}
+          const needsUpdate = !local || (!local.dirty && new Date(remote.updatedAt || 0) > new Date(local.updatedAt || 0));
+          if (!needsUpdate) continue;
 
-          if (!local) {
+          let rawPages = remote.pagesJson || '';
+          if (!rawPages && remote.pageChunkCount > 0) {
+            rawPages = await downloadPageChunks(uid, remote.id, remote.pageChunkCount);
+          }
+          let remotePages = [createBlankPage()];
+          try { if (rawPages) remotePages = JSON.parse(rawPages); } catch {}
+
+          const existingNow = state.notes.find((n) => n.id === remote.id);
+          if (!existingNow) {
             const created = {
               id: remote.id,
               title: remote.title || 'Nota A4',
@@ -766,21 +822,21 @@
             state.notes.push(created);
             await saveNoteToDb(created);
             changed = true;
-          } else if (!local.dirty && new Date(remote.updatedAt || 0) > new Date(local.updatedAt || 0)) {
-            local.title = remote.title || local.title;
-            local.updatedAt = remote.updatedAt;
-            local.paperTemplate = remote.paperTemplate || 'plain';
-            local.pages = remotePages;
-            local.hasPdf = !!remote.hasPdf;
-            local.pdfChunkCount = remote.pdfChunkCount || local.pdfChunkCount || 0;
-            local.cloudSynced = true;
-            await saveNoteToDb(local);
+          } else if (!existingNow.dirty && new Date(remote.updatedAt || 0) > new Date(existingNow.updatedAt || 0)) {
+            existingNow.title = remote.title || existingNow.title;
+            existingNow.updatedAt = remote.updatedAt;
+            existingNow.paperTemplate = remote.paperTemplate || 'plain';
+            existingNow.pages = remotePages;
+            existingNow.hasPdf = !!remote.hasPdf;
+            existingNow.pdfChunkCount = remote.pdfChunkCount || existingNow.pdfChunkCount || 0;
+            existingNow.cloudSynced = true;
+            await saveNoteToDb(existingNow);
             changed = true;
-            if (state.currentNoteId === local.id) {
-              noteTitleInput.value = local.title;
-              selectPaper.value = local.paperTemplate;
+            if (state.currentNoteId === existingNow.id) {
+              noteTitleInput.value = existingNow.title;
+              selectPaper.value = existingNow.paperTemplate;
               state.pageViews.forEach((v) => {
-                if (v.rendered && local.pages[v.index]) redrawStrokesCanvas(v, local.pages[v.index]);
+                if (v.rendered && existingNow.pages[v.index]) redrawStrokesCanvas(v, existingNow.pages[v.index]);
               });
             }
           }
@@ -810,20 +866,6 @@
         setBusy(['btn-sync-all'], false);
       }
     }
-
-    onAuthStateChanged(auth, async (user) => {
-      currentUser = user;
-      updateAuthUi(user);
-      if (user) {
-        startCloudListener(user.uid);
-        for (const n of state.notes) {
-          if (n.dirty || !n.cloudSynced) syncNoteToCloud(n, true);
-        }
-      } else if (unsubscribeCloud) {
-        unsubscribeCloud();
-        unsubscribeCloud = null;
-      }
-    });
 
     getRedirectResult(auth).catch((e) => console.warn(e));
 
@@ -1133,7 +1175,7 @@
       pagesStack.appendChild(stage);
       const view = {
         index: i, stage, pdfCanvas, strokesCanvas, activeCanvas,
-        activeCtx: activeCanvas.getContext('2d'),
+        activeCtx: activeCanvas.getContext('2d', { desynchronized: true }) || activeCanvas.getContext('2d'),
         cssWidth, cssHeight, dpr, rendered: false, renderTask: null
       };
       stage._view = view;
@@ -1219,27 +1261,117 @@
       if (e.touches.length < 2) twoFingerMid = null;
     });
 
-    /* ===== MOTOR DE DIBUJO ===== */
+    /* ===== MOTOR DE DIBUJO (EMBELLECEDOR DE LETRA) ===== */
     const isHL = (t) => t === 'highlighter-free' || t === 'highlighter-straight';
-    function applySoftPressure(p) { if (!p || p <= 0) return 0.55; return Math.pow(Math.min(1, Math.max(0.05, p)), 0.45); }
+
+    function applySoftPressure(p) {
+      if (!p || p <= 0) return 0.55;
+      return Math.pow(Math.min(1, Math.max(0.05, p)), 0.45);
+    }
+
     function getPenWidth(tool, width, pressure, scale = 1) {
       scale = scale || 1;
-      if (tool === 'pen-uniform') return Math.max(1.1, width * 0.0028 * scale);
-      return Math.max(1, Math.max(1.5, width * 0.0042 * scale) * (0.55 + applySoftPressure(pressure) * 0.85));
+      const p = Math.min(1, Math.max(0.08, pressure || 0.55));
+      if (tool === 'pen-uniform') {
+        return Math.max(1.0, width * 0.0028 * scale * (0.72 + p * 0.34));
+      }
+      return Math.max(0.85, width * 0.0044 * scale * (0.36 + p * 0.96));
     }
+
     function smoothPath(ctx, pts, w, h) {
       ctx.moveTo(pts[0].x * w, pts[0].y * h);
       for (let i = 1; i < pts.length - 1; i++) {
-        ctx.quadraticCurveTo(pts[i].x * w, pts[i].y * h, ((pts[i].x + pts[i + 1].x) * 0.5) * w, ((pts[i].y + pts[i + 1].y) * 0.5) * h);
+        ctx.quadraticCurveTo(
+          pts[i].x * w,
+          pts[i].y * h,
+          ((pts[i].x + pts[i + 1].x) * 0.5) * w,
+          ((pts[i].y + pts[i + 1].y) * 0.5) * h
+        );
       }
       const l = pts[pts.length - 1];
       ctx.lineTo(l.x * w, l.y * h);
     }
+
+    function beautifyStroke(stroke) {
+      const pts = stroke.points;
+      if (!pts || pts.length < 3 || isHL(stroke.tool)) return;
+
+      let cur = pts.map((p) => ({ x: p.x, y: p.y, pressure: p.pressure || 0.55 }));
+      for (let pass = 0; pass < 2; pass++) {
+        const next = [cur[0]];
+        for (let i = 1; i < cur.length - 1; i++) {
+          const prev = cur[i - 1], p = cur[i], nxt = cur[i + 1];
+          const v1x = p.x - prev.x, v1y = p.y - prev.y;
+          const v2x = nxt.x - p.x, v2y = nxt.y - p.y;
+          const d1 = Math.hypot(v1x, v1y), d2 = Math.hypot(v2x, v2y);
+
+          let weight = 0.5;
+          if (d1 > 1e-6 && d2 > 1e-6) {
+            const cos = (v1x * v2x + v1y * v2y) / (d1 * d2);
+            if (cos < 0.25) weight = 0.12;
+            else if (cos < 0.65) weight = 0.3;
+          }
+
+          const avgX = (prev.x + nxt.x) * 0.5;
+          const avgY = (prev.y + nxt.y) * 0.5;
+          const avgP = (prev.pressure + nxt.pressure) * 0.5;
+          next.push({
+            x: p.x * (1 - weight) + avgX * weight,
+            y: p.y * (1 - weight) + avgY * weight,
+            pressure: p.pressure * 0.6 + avgP * 0.4
+          });
+        }
+        next.push(cur[cur.length - 1]);
+        cur = next;
+      }
+
+      const n = cur.length;
+      if (n >= 4) {
+        cur[0].pressure = Math.max(0.18, cur[0].pressure * 0.58);
+        cur[1].pressure = Math.max(0.26, cur[1].pressure * 0.82);
+        cur[n - 2].pressure = Math.max(0.24, cur[n - 2].pressure * 0.78);
+        cur[n - 1].pressure = Math.max(0.14, cur[n - 1].pressure * 0.45);
+      }
+
+      stroke.points = cur;
+    }
+
+    function drawVariableWidthCurve(ctx, pts, w, h, tool, ws) {
+      for (let i = 1; i < pts.length; i++) {
+        const prev = pts[i - 1], curr = pts[i], next = pts[i + 1];
+        const sx = i === 1 ? prev.x * w : ((pts[i - 2].x + prev.x) * 0.5) * w;
+        const sy = i === 1 ? prev.y * h : ((pts[i - 2].y + prev.y) * 0.5) * h;
+        const cx = prev.x * w, cy = prev.y * h;
+        const ex = next ? ((curr.x + next.x) * 0.5) * w : curr.x * w;
+        const ey = next ? ((curr.y + next.y) * 0.5) * h : curr.y * h;
+
+        const w0 = getPenWidth(tool, w, prev.pressure, ws);
+        const w1 = getPenWidth(tool, w, curr.pressure, ws);
+        const segLen = Math.hypot(ex - sx, ey - sy);
+        const steps = Math.max(1, Math.min(8, Math.ceil(segLen / 3.5)));
+
+        let lx = sx, ly = sy;
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps;
+          const mt = 1 - t;
+          const px = mt * mt * sx + 2 * mt * t * cx + t * t * ex;
+          const py = mt * mt * sy + 2 * mt * t * cy + t * t * ey;
+          ctx.lineWidth = w0 + (w1 - w0) * t;
+          ctx.beginPath();
+          ctx.moveTo(lx, ly);
+          ctx.lineTo(px, py);
+          ctx.stroke();
+          lx = px; ly = py;
+        }
+      }
+    }
+
     function drawSingleStroke(ctx, stroke, width, height) {
       const pts = stroke.points || [];
       if (!pts.length) return;
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       const ws = stroke.widthScale || 1;
+
       if (isHL(stroke.tool)) {
         ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.36; ctx.strokeStyle = stroke.color;
         ctx.lineWidth = Math.max(12, width * 0.024 * Math.max(0.65, ws));
@@ -1254,26 +1386,20 @@
         } else smoothPath(ctx, pts, width, height);
         ctx.stroke(); ctx.restore(); return;
       }
+
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = stroke.color;
       if (pts.length === 1) {
         ctx.lineWidth = getPenWidth(stroke.tool, width, pts[0].pressure, ws);
         ctx.beginPath(); ctx.moveTo(pts[0].x * width, pts[0].y * height); ctx.lineTo(pts[0].x * width + 0.1, pts[0].y * height + 0.1); ctx.stroke();
-      } else if (stroke.tool === 'pen-uniform') {
-        ctx.lineWidth = getPenWidth('pen-uniform', width, 0.5, ws);
+      } else if (stroke.tool === 'pen-uniform' && !state.stabilizer) {
+        ctx.lineWidth = getPenWidth('pen-uniform', width, 0.55, ws);
         ctx.beginPath(); smoothPath(ctx, pts, width, height); ctx.stroke();
       } else {
-        for (let i = 1; i < pts.length; i++) {
-          const prev = pts[i - 1], curr = pts[i], next = pts[i + 1];
-          const sx = i === 1 ? prev.x * width : ((pts[i - 2].x + prev.x) * 0.5) * width;
-          const sy = i === 1 ? prev.y * height : ((pts[i - 2].y + prev.y) * 0.5) * height;
-          const ex = next ? ((curr.x + next.x) * 0.5) * width : curr.x * width;
-          const ey = next ? ((curr.y + next.y) * 0.5) * height : curr.y * height;
-          ctx.lineWidth = getPenWidth('pen-pressure', width, curr.pressure, ws);
-          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(prev.x * width, prev.y * height, ex, ey); ctx.stroke();
-        }
+        drawVariableWidthCurve(ctx, pts, width, height, stroke.tool, ws);
       }
       ctx.restore();
     }
+
     function drawIncrementalSegment(view, stroke) {
       const pts = stroke.points, len = pts.length;
       if (len < 2) return;
@@ -1281,7 +1407,7 @@
       ctx.save(); ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
       ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = stroke.color;
       const c = pts[len - 1], p = pts[len - 2];
-      ctx.lineWidth = getPenWidth(stroke.tool, w, c.pressure, stroke.widthScale);
+      ctx.lineWidth = getPenWidth(stroke.tool, w, (c.pressure + p.pressure) * 0.5, stroke.widthScale);
       ctx.beginPath();
       if (len === 2) { ctx.moveTo(p.x * w, p.y * h); ctx.lineTo(c.x * w, c.y * h); }
       else {
@@ -1291,6 +1417,7 @@
       }
       ctx.stroke(); ctx.restore();
     }
+
     function redrawStrokesCanvas(view, pageData) {
       if (!view.rendered) return;
       const ctx = view.strokesCanvas.getContext('2d');
@@ -1298,16 +1425,19 @@
       ctx.clearRect(0, 0, view.cssWidth, view.cssHeight);
       (pageData.strokes || []).forEach((s) => drawSingleStroke(ctx, s, view.cssWidth, view.cssHeight));
     }
+
     function clearActiveCanvas(view) {
       view.activeCtx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
       view.activeCtx.clearRect(0, 0, view.cssWidth, view.cssHeight);
     }
+
     function distToSegment(px, py, x1, y1, x2, y2) {
       const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
       if (l2 === 0) return Math.hypot(px - x1, py - y1);
       const t = Math.max(0, Math.min(1, ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2));
       return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
     }
+
     function eraseAtPoint(view, n) {
       const note = getCurrentNote();
       if (!note) return;
@@ -1327,24 +1457,30 @@
     }
 
     function attachCanvasDrawingEvents(view) {
-      let isDrawing = false, currentStroke = null, rect = null;
+      let isDrawing = false, currentStroke = null, rect = null, lastTime = 0, smoothP = 0.55;
       const norm = (e, r) => ({
         x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
         y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)),
         pressure: e.pointerType === 'pen' ? (e.pressure > 0 ? e.pressure : 0.5) : 0.5
       });
       const cv = view.activeCanvas;
+
       cv.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'touch' || !view.rendered) return;
         e.preventDefault();
         state.currentPageIndex = view.index; updatePageIndicator();
         cv.setPointerCapture(e.pointerId);
         rect = cv.getBoundingClientRect();
-        const pt = norm(e, rect); isDrawing = true;
+        const pt = norm(e, rect);
+        isDrawing = true;
+        lastTime = e.timeStamp || performance.now();
+        smoothP = applySoftPressure(pt.pressure);
+        pt.pressure = smoothP;
         if (state.tool === 'eraser') { eraseAtPoint(view, pt); return; }
         currentStroke = { tool: state.tool, color: state.color, widthScale: state.widthScale, points: [pt] };
         clearActiveCanvas(view);
       });
+
       cv.addEventListener('pointermove', (e) => {
         if (!isDrawing || e.pointerType === 'touch') return;
         e.preventDefault();
@@ -1353,23 +1489,43 @@
         if (!currentStroke) return;
         const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
         const hl = isHL(state.tool); let added = false;
+
         for (const ev of events) {
-          const pt = norm(ev, r), pts = currentStroke.points, last = pts[pts.length - 1];
-          if (Math.hypot(pt.x - last.x, pt.y - last.y) < 0.0008) continue;
-          pts.push(pt); added = true;
+          const raw = norm(ev, r), pts = currentStroke.points, last = pts[pts.length - 1];
+          const dist = Math.hypot(raw.x - last.x, raw.y - last.y);
+          if (dist < 0.0011) continue;
+
+          const now = ev.timeStamp || performance.now();
+          const dt = Math.max(4, now - lastTime);
+          lastTime = now;
+
+          const alpha = (!hl && state.stabilizer) ? 0.62 : 1;
+          const x = last.x + (raw.x - last.x) * alpha;
+          const y = last.y + (raw.y - last.y) * alpha;
+
+          const vel = Math.min(1, (dist / dt) * 280);
+          const velFactor = 1 - vel * 0.42;
+          const targetP = applySoftPressure(raw.pressure) * (state.stabilizer ? velFactor : 1);
+          smoothP = smoothP * 0.65 + targetP * 0.35;
+
+          pts.push({ x, y, pressure: smoothP });
+          added = true;
           if (!hl) drawIncrementalSegment(view, currentStroke);
         }
+
         if (hl && added) {
           clearActiveCanvas(view);
           view.activeCtx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
           drawSingleStroke(view.activeCtx, currentStroke, view.cssWidth, view.cssHeight);
         }
       });
+
       function finish(e) {
         if (!isDrawing) return;
         isDrawing = false; rect = null;
         if (cv.hasPointerCapture(e.pointerId)) cv.releasePointerCapture(e.pointerId);
         if (state.tool !== 'eraser' && currentStroke && currentStroke.points.length > 0) {
+          if (state.stabilizer) beautifyStroke(currentStroke);
           const note = getCurrentNote();
           if (note) {
             const pd = note.pages[view.index];
@@ -1380,6 +1536,7 @@
         }
         currentStroke = null; clearActiveCanvas(view);
       }
+
       cv.addEventListener('pointerup', finish);
       cv.addEventListener('pointercancel', finish);
     }
@@ -1560,6 +1717,13 @@
     $('btn-undo').addEventListener('click', undo);
     $('btn-redo').addEventListener('click', redo);
 
+    $('btn-stabilizer').addEventListener('click', (e) => {
+      state.stabilizer = !state.stabilizer;
+      e.currentTarget.textContent = state.stabilizer ? 'Letra fluida: ON' : 'Letra fluida: OFF';
+      e.currentTarget.classList.toggle('active', state.stabilizer);
+      showToast(state.stabilizer ? 'Embellecedor de letra activado' : 'Trazo sin suavizado');
+    });
+
     $('btn-palm-mode').addEventListener('click', (e) => {
       state.palmOnly = !state.palmOnly;
       e.currentTarget.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
@@ -1587,6 +1751,19 @@
     (async () => {
       await loadAllNotesFromDb();
       renderNotesGrid();
+      onAuthStateChanged(auth, async (user) => {
+        currentUser = user;
+        updateAuthUi(user);
+        if (user) {
+          startCloudListener(user.uid);
+          for (const n of state.notes) {
+            if (n.dirty || !n.cloudSynced) syncNoteToCloud(n, true);
+          }
+        } else if (unsubscribeCloud) {
+          unsubscribeCloud();
+          unsubscribeCloud = null;
+        }
+      });
     })();
   </script>
 </body>
