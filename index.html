@@ -1,1770 +1,918 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Trazo by Membrillo Studio</title>
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      /* Paleta institucional Membrillo Studio */
-      --bg-app: #07080A;
-      --bg-panel: rgba(28, 27, 25, 0.94);
-      --bg-card: #1C1B19;
-      --bg-hover: #262421;
-      --border: rgba(252, 251, 248, 0.08);
-      --border-gold: rgba(194, 168, 120, 0.34);
-
-      /* Tipografía */
-      --text-main: #FCFBF8;
-      --text-muted: #9E988E;
-      --text-on-accent: #07080A;
-
-      /* Acento Dorado Membrillo */
-      --accent: #C2A878;
-      --accent-hover: #D4BE94;
-      --accent-soft: rgba(194, 168, 120, 0.14);
-
-      /* Estados semánticos armónicos */
-      --success: #63A375;
-      --success-soft: rgba(99, 163, 117, 0.15);
-      --warning: #D6A24C;
-      --warning-soft: rgba(214, 162, 76, 0.16);
-      --danger: #C85A53;
-      --danger-soft: rgba(200, 90, 83, 0.16);
-
-      /* Papel editorial */
-      --paper-bg: #FCFBF8;
-
-      /* Fuentes */
-      --font-serif: "Lora", Georgia, serif;
-      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
-    html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      background:
-        radial-gradient(circle at 12% 0%, rgba(194, 168, 120, 0.07), transparent 44%),
-        var(--bg-app);
-      color: var(--text-main);
-      font-family: var(--font-sans);
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-      overflow: hidden;
-    }
-
-    button, input, select { font-family: inherit; color: inherit; }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .hidden { display: none !important; }
-
-    #home-view, #editor-view { display: flex; flex-direction: column; height: 100%; width: 100%; }
-
-    /* HOME HEADER */
-    .home-header {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 14px; padding: 14px 24px;
-      background: var(--bg-panel);
-      backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .brand-lockup { display: flex; align-items: center; gap: 13px; }
-    .brand-emblem {
-      width: 40px; height: 40px; border-radius: 10px;
-      background: var(--bg-app);
-      border: 1px solid var(--border-gold);
-      display: grid; place-items: center; flex-shrink: 0;
-    }
-    .brand-title-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-    .brand-title {
-      margin: 0;
-      font-family: var(--font-serif);
-      font-size: 1.6rem; font-weight: 600;
-      letter-spacing: -0.01em; line-height: 1.05;
-      color: var(--text-main);
-    }
-    .brand-by {
-      font-size: 0.67rem; font-weight: 500;
-      letter-spacing: 0.16em; text-transform: uppercase;
-      color: var(--accent);
-    }
-    .brand-sub { margin: 4px 0 0; font-size: 0.78rem; color: var(--text-muted); }
-
-    .header-actions, .topbar-group { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
-
-    /* BOTONES */
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 8px 14px; border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--bg-card); color: var(--text-main);
-      font-size: 0.84rem; font-weight: 500; cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
-    }
-    .btn:hover { background: var(--bg-hover); border-color: var(--border-gold); }
-    .btn:active { transform: scale(0.98); }
-    .btn-primary {
-      background: var(--accent); border-color: var(--accent);
-      color: var(--text-on-accent); font-weight: 600;
-    }
-    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
-    .btn-success {
-      background: var(--success-soft); border-color: rgba(99, 163, 117, 0.42); color: #9BD3AA;
-    }
-    .btn-success:hover { background: rgba(99, 163, 117, 0.24); border-color: var(--success); }
-    .btn-danger {
-      background: var(--danger-soft); border-color: rgba(200, 90, 83, 0.36); color: #E59893;
-    }
-    .btn-danger:hover { background: rgba(200, 90, 83, 0.25); border-color: var(--danger); }
-    .btn:disabled { opacity: 0.5; cursor: wait; }
-
-    .user-chip {
-      font-size: 0.76rem; font-weight: 500; padding: 6px 11px; border-radius: 999px;
-      background: var(--success-soft); border: 1px solid rgba(99, 163, 117, 0.38); color: #9BD3AA;
-    }
-
-    /* HOME BODY & GRILLA */
-    .home-body { flex: 1; overflow-y: auto; padding: 24px; }
-    .search-input {
-      width: 100%; max-width: 420px; margin-bottom: 18px; padding: 10px 14px;
-      border-radius: 10px; border: 1px solid var(--border);
-      background: var(--bg-card); color: var(--text-main);
-      font-size: 0.86rem; transition: border-color 0.15s ease;
-    }
-    .search-input::placeholder { color: var(--text-muted); }
-    .search-input:focus { outline: none; border-color: var(--accent); }
-
-    .notes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
-    .note-card {
-      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
-      padding: 16px; display: flex; flex-direction: column; justify-content: space-between;
-      gap: 12px; cursor: pointer;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
-      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-    }
-    .note-card:hover {
-      transform: translateY(-2px);
-      background: var(--bg-hover);
-      border-color: var(--border-gold);
-    }
-
-    .note-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-    .badge {
-      font-size: 0.67rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em;
-      padding: 3px 9px; border-radius: 999px;
-      background: var(--accent-soft); color: var(--accent-hover);
-    }
-    .badge-cloud { background: var(--success-soft); color: #9BD3AA; }
-    .badge-dirty { background: var(--warning-soft); color: #EBC47A; }
-
-    .note-title {
-      margin: 0; font-family: var(--font-serif);
-      font-size: 1.12rem; font-weight: 600; line-height: 1.35;
-      word-break: break-word; color: var(--text-main);
-    }
-    .note-meta { margin: 5px 0 0; font-size: 0.75rem; color: var(--text-muted); }
-    .note-card-footer {
-      display: flex; justify-content: space-between; gap: 8px;
-      padding-top: 12px; border-top: 1px solid var(--border);
-    }
-
-    .empty-state {
-      text-align: center; padding: 72px 20px; color: var(--text-muted);
-      max-width: 460px; margin: 0 auto;
-    }
-    .empty-state h2 {
-      font-family: var(--font-serif); font-size: 1.5rem; font-weight: 500;
-      color: var(--text-main); margin: 0 0 8px;
-    }
-
-    /* EDITOR */
-    .editor-topbar {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 8px; padding: 9px 14px;
-      background: var(--bg-panel); backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border); z-index: 20;
-    }
-    .note-title-input {
-      background: var(--bg-app); border: 1px solid var(--border); border-radius: 8px;
-      padding: 6px 11px; font-size: 0.9rem; font-weight: 500; color: var(--text-main);
-      min-width: 140px; max-width: 230px; transition: border-color 0.15s ease;
-    }
-    .note-title-input:focus { outline: none; border-color: var(--accent); }
-
-    .sync-pill {
-      font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em;
-      padding: 4px 10px; border-radius: 999px;
-      border: 1px solid var(--border); background: var(--bg-card); color: var(--text-muted);
-    }
-    .sync-pill.synced {
-      background: var(--success-soft); border-color: rgba(99, 163, 117, 0.42); color: #9BD3AA;
-    }
-    .sync-pill.dirty {
-      background: var(--warning-soft); border-color: rgba(214, 162, 76, 0.45); color: #EBC47A;
-    }
-
-    /* TOOLBAR */
-    .toolbar {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 8px; padding: 7px 14px;
-      background: #141312; border-bottom: 1px solid var(--border); z-index: 20;
-    }
-    .tool-btn, .tool-select {
-      padding: 6px 10px; border-radius: 8px;
-      border: 1px solid var(--border); background: var(--bg-card); color: var(--text-main);
-      font-size: 0.79rem; font-weight: 500; cursor: pointer;
-      transition: background 0.14s ease, border-color 0.14s ease;
-    }
-    .tool-btn:hover, .tool-select:hover {
-      background: var(--bg-hover); border-color: var(--border-gold);
-    }
-    .tool-btn.active {
-      background: var(--accent); border-color: var(--accent);
-      color: var(--text-on-accent); font-weight: 600;
-    }
-
-    .color-swatch {
-      width: 22px; height: 22px; border-radius: 999px;
-      border: 2px solid rgba(252, 251, 248, 0.18); cursor: pointer; padding: 0;
-      transition: transform 0.12s ease, border-color 0.12s ease;
-    }
-    .color-swatch.active {
-      border-color: var(--accent-hover); transform: scale(1.16);
-      box-shadow: 0 0 0 2px rgba(194, 168, 120, 0.35);
-    }
-
-    .page-nav { display: inline-flex; align-items: center; gap: 5px; font-size: 0.79rem; color: var(--text-muted); }
-    #page-indicator {
-      cursor: pointer; padding: 5px 9px; border-radius: 7px;
-      background: var(--bg-card); border: 1px solid var(--border);
-      color: var(--text-main); font-weight: 500;
-    }
-    #page-indicator:hover { border-color: var(--border-gold); }
-
-    /* LIENZO */
-    #canvas-scroll-area {
-      position: relative; flex: 1; width: 100%; overflow: auto;
-      background:
-        radial-gradient(circle at 50% 0%, rgba(194, 168, 120, 0.05), transparent 55%),
-        var(--bg-app);
-      padding: 20px 12px 56px; touch-action: pan-x pan-y;
-    }
-    #canvas-scroll-area.palm-only { touch-action: none; }
-    #pages-stack {
-      display: flex; flex-direction: column; align-items: center;
-      gap: 20px; width: max-content; min-width: 100%;
-    }
-    .page-stage {
-      position: relative; flex-shrink: 0; background: var(--paper-bg);
-      box-shadow: 0 22px 48px rgba(0, 0, 0, 0.68); border-radius: 3px; overflow: hidden;
-    }
-    .page-stage canvas { position: absolute; top: 0; left: 0; display: block; }
-    .pdf-canvas, .strokes-canvas { pointer-events: none; }
-    .pdf-canvas { z-index: 1; }
-    .strokes-canvas { z-index: 2; }
-    .active-canvas { z-index: 3; touch-action: pan-x pan-y; }
-    #canvas-scroll-area.palm-only .active-canvas { touch-action: none; }
-
-    #toast {
-      position: fixed; bottom: 18px; right: 18px; max-width: 380px;
-      background: var(--bg-card); color: var(--text-main);
-      border: 1px solid var(--border-gold); border-radius: 10px;
-      padding: 10px 15px; font-size: 0.83rem;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55); z-index: 9999;
-    }
-
-    @media (max-width: 680px) {
-      .home-header { padding: 12px 14px; }
-      .brand-sub { display: none; }
-      .editor-topbar, .toolbar { padding: 6px 8px; gap: 5px; }
-      .btn { padding: 6px 9px; font-size: 0.78rem; }
-      .tool-btn, .tool-select { padding: 5px 7px; font-size: 0.75rem; }
-      #canvas-scroll-area { padding: 10px 4px 40px; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      * { scroll-behavior: auto !important; transition: none !important; }
-    }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#07080A" />
+<title>Trazo by Membrillo Studio</title>
+<link rel="manifest" href="./manifest.json" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+:root{--bg:#07080A;--panel:rgba(28,27,25,.94);--card:#1C1B19;--hover:#262421;--border:rgba(252,251,248,.08);--gold:rgba(194,168,120,.34);
+--text:#FCFBF8;--muted:#9E988E;--on-accent:#07080A;--accent:#C2A878;--accent-h:#D4BE94;--accent-soft:rgba(194,168,120,.14);
+--ok:#63A375;--ok-soft:rgba(99,163,117,.15);--warn-soft:rgba(214,162,76,.16);--bad:#C85A53;--bad-soft:rgba(200,90,83,.16);
+--serif:"Lora",Georgia,serif;--sans:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;background:radial-gradient(circle at 12% 0,rgba(194,168,120,.07),transparent 44%),var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,select{font-family:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hidden{display:none!important}
+#home-view,#editor-view{display:flex;flex-direction:column;height:100%;width:100%;padding-top:env(safe-area-inset-top,0)}
+.home-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:14px 24px;background:var(--panel);backdrop-filter:blur(14px);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:13px}
+.emblem{width:40px;height:40px;border-radius:10px;border:1px solid var(--gold);display:grid;place-items:center}
+.brand-row{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.brand-title{margin:0;font-family:var(--serif);font-size:1.6rem;font-weight:600;line-height:1.05}
+.brand-by{font-size:.67rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+.brand-sub{margin:4px 0 0;font-size:.78rem;color:var(--muted)}
+.group{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border-radius:9px;border:1px solid var(--border);background:var(--card);font-size:.84rem;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+.btn:hover{background:var(--hover);border-color:var(--gold)}.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}.btn-primary:hover{background:var(--accent-h);border-color:var(--accent-h)}
+.btn-ok{background:var(--ok-soft);border-color:rgba(99,163,117,.42);color:#9BD3AA}
+.btn-bad{background:var(--bad-soft);border-color:rgba(200,90,83,.36);color:#E59893}
+.btn:disabled{opacity:.5;cursor:wait}
+.chip{font-size:.76rem;font-weight:500;padding:6px 11px;border-radius:999px;background:var(--ok-soft);border:1px solid rgba(99,163,117,.38);color:#9BD3AA}
+.home-body{flex:1;overflow-y:auto;padding:24px}
+.search{width:100%;max-width:420px;margin-bottom:18px;padding:10px 14px;border-radius:10px;border:1px solid var(--border);background:var(--card);font-size:.86rem}
+.search:focus{outline:none;border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px}
+.note-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;cursor:pointer;box-shadow:0 10px 26px rgba(0,0,0,.35);transition:transform .15s,border-color .15s,background .15s}
+.note-card:hover{transform:translateY(-2px);background:var(--hover);border-color:var(--gold)}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.badge{font-size:.67rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;padding:3px 9px;border-radius:999px;background:var(--accent-soft);color:var(--accent-h)}
+.badge-cloud{background:var(--ok-soft);color:#9BD3AA}.badge-dirty{background:var(--warn-soft);color:#EBC47A}
+.note-title{margin:0;font-family:var(--serif);font-size:1.12rem;font-weight:600;line-height:1.35;word-break:break-word}
+.note-meta{margin:5px 0 0;font-size:.75rem;color:var(--muted)}
+.card-foot{display:flex;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px solid var(--border)}
+.empty{text-align:center;padding:72px 20px;color:var(--muted);max-width:460px;margin:0 auto}
+.empty h2{font-family:var(--serif);font-size:1.5rem;font-weight:500;color:var(--text);margin:0 0 8px}
+.topbar,.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;border-bottom:1px solid var(--border);z-index:20}
+.topbar{background:var(--panel);backdrop-filter:blur(12px)}.toolbar{background:#141312;padding:7px 14px}
+.title-input{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px 11px;font-size:.9rem;font-weight:500;min-width:140px;max-width:230px}
+.title-input:focus{outline:none;border-color:var(--accent)}
+.pill{font-size:.72rem;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--muted)}
+.pill.synced{background:var(--ok-soft);border-color:rgba(99,163,117,.42);color:#9BD3AA}
+.pill.dirty{background:var(--warn-soft);border-color:rgba(214,162,76,.45);color:#EBC47A}
+.tool-btn,.tool-select{padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--card);font-size:.79rem;font-weight:500;cursor:pointer}
+.tool-btn:hover,.tool-select:hover{background:var(--hover);border-color:var(--gold)}
+.tool-btn.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.swatch{width:22px;height:22px;border-radius:999px;border:2px solid rgba(252,251,248,.18);cursor:pointer;padding:0;transition:transform .12s}
+.swatch.active{border-color:var(--accent-h);transform:scale(1.16);box-shadow:0 0 0 2px rgba(194,168,120,.35)}
+.page-nav{display:inline-flex;align-items:center;gap:5px;font-size:.79rem;color:var(--muted)}
+#page-input{width:54px;text-align:center}
+#scroll{position:relative;flex:1;width:100%;overflow:auto;background:radial-gradient(circle at 50% 0,rgba(194,168,120,.05),transparent 55%),var(--bg);padding:20px 12px 56px;touch-action:pan-x pan-y}
+#scroll.palm-only{touch-action:none}
+#pages{display:flex;flex-direction:column;align-items:center;gap:20px;width:max-content;min-width:100%;transform-origin:top center}
+.stage{position:relative;flex-shrink:0;background:#FCFBF8;box-shadow:0 22px 48px rgba(0,0,0,.68);border-radius:3px;overflow:hidden}
+.stage canvas{position:absolute;top:0;left:0;display:block}
+.pdf-c,.strokes-c{pointer-events:none}.pdf-c{z-index:1}.strokes-c{z-index:2}
+.active-c{z-index:3;touch-action:pan-x pan-y}#scroll.palm-only .active-c{touch-action:none}
+#toast{position:fixed;bottom:18px;right:18px;max-width:380px;background:var(--card);border:1px solid var(--gold);border-radius:10px;padding:10px 15px;font-size:.83rem;box-shadow:0 14px 32px rgba(0,0,0,.55);z-index:9999}
+@media(max-width:680px){.home-header{padding:12px 14px}.brand-sub{display:none}.topbar,.toolbar{padding:6px 8px;gap:5px}.btn{padding:6px 9px;font-size:.78rem}.tool-btn,.tool-select{padding:5px 7px;font-size:.75rem}#scroll{padding:10px 4px 40px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
 </head>
 <body>
-  <section id="home-view">
-    <header class="home-header">
-      <div class="brand-lockup">
-        <div class="brand-emblem" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M16 11C16 7.5 18 5 21 3.5" stroke="#C2A878" stroke-width="1.3" stroke-linecap="round"/>
-            <path d="M18.5 7.5C21.5 6.8 24.5 7.8 25.5 9.8C23 11.3 20 10.6 18.5 7.5Z" stroke="#C2A878" stroke-width="1.2" stroke-linejoin="round"/>
-            <path d="M13 26.5C8.8 25.8 6.5 22 7.8 18C8.8 15 10.2 11.5 14 11.2C15.5 11.1 16.5 11.1 18 11.2C21.8 11.5 23.2 15 24.2 18" stroke="#C2A878" stroke-width="1.4" stroke-linecap="round"/>
-          </svg>
-        </div>
-        <div>
-          <div class="brand-title-row">
-            <h1 class="brand-title">Trazo</h1>
-            <span class="brand-by">by Membrillo Studio</span>
-          </div>
-          <p class="brand-sub">Notas y PDFs editables · Sincronización en la nube</p>
-        </div>
-      </div>
-      <div class="header-actions">
-        <button id="btn-new-blank" class="btn btn-primary" type="button">+ Hoja A4</button>
-        <button id="btn-upload-pdf" class="btn" type="button">Subir PDF</button>
-        <button id="btn-auth-login" class="btn btn-success" type="button">Conectar Google</button>
-        <span id="user-chip" class="user-chip hidden"></span>
-        <button id="btn-sync-all" class="btn hidden" type="button">↻ Sincronizar</button>
-        <button id="btn-auth-logout" class="btn btn-danger hidden" type="button">Salir</button>
-        <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" class="hidden" />
-      </div>
-    </header>
-    <main class="home-body">
-      <input id="search-input" class="search-input" type="search" placeholder="Buscar notas…" aria-label="Buscar notas" />
-      <div id="notes-grid" class="notes-grid"></div>
-      <div id="empty-state" class="empty-state hidden">
-        <h2 id="empty-title">Todavía no tenés notas</h2>
-        <p id="empty-desc">Creá una hoja A4, subí un PDF o tocá <strong>Conectar Google</strong> para sincronizar tus notas entre dispositivos.</p>
-      </div>
-    </main>
-  </section>
+<section id="home-view">
+  <header class="home-header">
+    <div class="brand">
+      <div class="emblem" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32" fill="none"><path d="M16 11C16 7.5 18 5 21 3.5" stroke="#C2A878" stroke-width="1.3" stroke-linecap="round"/><path d="M18.5 7.5C21.5 6.8 24.5 7.8 25.5 9.8C23 11.3 20 10.6 18.5 7.5Z" stroke="#C2A878" stroke-width="1.2" stroke-linejoin="round"/><path d="M13 26.5C8.8 25.8 6.5 22 7.8 18C8.8 15 10.2 11.5 14 11.2C15.5 11.1 16.5 11.1 18 11.2C21.8 11.5 23.2 15 24.2 18" stroke="#C2A878" stroke-width="1.4" stroke-linecap="round"/></svg></div>
+      <div><div class="brand-row"><h1 class="brand-title">Trazo</h1><span class="brand-by">by Membrillo Studio</span></div>
+      <p class="brand-sub">Notas y PDFs editables · Sincronización en la nube</p></div>
+    </div>
+    <div class="group">
+      <button id="btn-new" class="btn btn-primary" type="button">+ Hoja A4</button>
+      <button id="btn-upload" class="btn" type="button">Subir PDF</button>
+      <button id="btn-login" class="btn btn-ok" type="button">Conectar Google</button>
+      <span id="user-chip" class="chip hidden"></span>
+      <button id="btn-sync-all" class="btn hidden" type="button">↻ Sincronizar</button>
+      <button id="btn-logout" class="btn btn-bad hidden" type="button">Salir</button>
+      <input id="pdf-input" type="file" accept="application/pdf,.pdf" class="hidden" />
+    </div>
+  </header>
+  <main class="home-body">
+    <input id="search" class="search" type="search" placeholder="Buscar notas…" aria-label="Buscar notas" />
+    <div id="grid" class="grid"></div>
+    <div id="empty" class="empty hidden"><h2 id="empty-title"></h2><p id="empty-desc"></p></div>
+  </main>
+</section>
 
-  <section id="editor-view" class="hidden">
-    <header class="editor-topbar">
-      <div class="topbar-group">
-        <button id="btn-back-home" class="btn" type="button">← Notas</button>
-        <input id="note-title-input" class="note-title-input" type="text" placeholder="Título de la nota" aria-label="Título" />
-        <span id="sync-status-pill" class="sync-pill">Solo local</span>
-      </div>
-      <div class="topbar-group">
-        <button id="btn-add-page" class="btn" type="button">+ Pág.</button>
-        <button id="btn-del-page" class="btn btn-danger" type="button">− Pág.</button>
-        <button id="btn-export-pdf" class="btn" type="button">Descargar PDF</button>
-        <button id="btn-sync-now" class="btn btn-success" type="button">↻ Guardar nube</button>
-      </div>
-    </header>
-
-    <div class="toolbar">
-      <div class="topbar-group" role="toolbar" aria-label="Herramientas">
-        <button class="tool-btn" data-tool="pen-pressure" type="button" aria-pressed="false">Pluma</button>
-        <button class="tool-btn active" data-tool="pen-uniform" type="button" aria-pressed="true">Bolígrafo</button>
-        <button class="tool-btn" data-tool="highlighter-free" type="button" aria-pressed="false">Resalt. libre</button>
-        <button class="tool-btn" data-tool="highlighter-straight" type="button" aria-pressed="false">Resalt. recto</button>
-        <button class="tool-btn" data-tool="eraser" type="button" aria-pressed="false">Goma</button>
-      </div>
-
-      <div class="topbar-group" aria-label="Colores">
-        <button type="button" class="color-swatch active" data-color="#1C1B19" style="background:#1C1B19" aria-label="Carbón"></button>
-        <button type="button" class="color-swatch" data-color="#2563eb" style="background:#2563eb" aria-label="Azul"></button>
-        <button type="button" class="color-swatch" data-color="#dc2626" style="background:#dc2626" aria-label="Rojo"></button>
-        <button type="button" class="color-swatch" data-color="#16a34a" style="background:#16a34a" aria-label="Verde oscuro"></button>
-        <button type="button" class="color-swatch" data-color="#7c3aed" style="background:#7c3aed" aria-label="Violeta"></button>
-        <button type="button" class="color-swatch" data-color="#facc15" style="background:#facc15" aria-label="Amarillo"></button>
-        <button type="button" class="color-swatch" data-color="#4ade80" style="background:#4ade80" aria-label="Verde flúor"></button>
-      </div>
-
-      <div class="topbar-group">
-        <select id="select-width" class="tool-select" aria-label="Grosor del trazo">
-          <option value="0.35">Micro</option>
-          <option value="0.55" selected>Extrafino</option>
-          <option value="0.78">Fino</option>
-          <option value="1">Medio</option>
-          <option value="1.45">Grueso</option>
-        </select>
-        <select id="select-paper" class="tool-select" aria-label="Papel">
-          <option value="plain">Liso</option>
-          <option value="lined">Rayado</option>
-          <option value="grid">Cuadriculado</option>
-          <option value="dots">Puntos</option>
-        </select>
-        <button id="btn-undo" class="tool-btn" type="button">Deshacer</button>
-        <button id="btn-redo" class="tool-btn" type="button">Rehacer</button>
-        <button id="btn-stabilizer" class="tool-btn active" type="button">Letra fluida: ON</button>
-        <button id="btn-palm-mode" class="tool-btn" type="button">Solo lápiz: OFF</button>
-        <button id="btn-zoom-out" class="tool-btn" type="button" aria-label="Alejar">-</button>
-        <button id="btn-zoom-reset" class="tool-btn" type="button">100%</button>
-        <button id="btn-zoom-in" class="tool-btn" type="button" aria-label="Acercar">+</button>
-        <div class="page-nav">
-          <button id="btn-prev-page" class="tool-btn" type="button" aria-label="Página anterior">‹</button>
-          <span id="page-indicator" role="button" tabindex="0" title="Ir a una página">Pág. 1 / 1</span>
-          <button id="btn-next-page" class="tool-btn" type="button" aria-label="Página siguiente">›</button>
-        </div>
+<section id="editor-view" class="hidden">
+  <header class="topbar">
+    <div class="group">
+      <button id="btn-back" class="btn" type="button">← Notas</button>
+      <input id="title-input" class="title-input" type="text" placeholder="Título de la nota" aria-label="Título" />
+      <span id="sync-pill" class="pill">Solo local</span>
+    </div>
+    <div class="group">
+      <button id="btn-add-page" class="btn" type="button">+ Pág.</button>
+      <button id="btn-del-page" class="btn btn-bad" type="button">− Pág.</button>
+      <button id="btn-export" class="btn" type="button">Descargar PDF</button>
+      <button id="btn-sync-now" class="btn btn-ok" type="button">↻ Guardar nube</button>
+    </div>
+  </header>
+  <div class="toolbar">
+    <div class="group" role="toolbar" aria-label="Herramientas">
+      <button class="tool-btn" data-tool="pen-pressure" title="Atajo: 1" type="button" aria-pressed="false">Pluma</button>
+      <button class="tool-btn active" data-tool="pen-uniform" title="Atajo: 2" type="button" aria-pressed="true">Bolígrafo</button>
+      <button class="tool-btn" data-tool="highlighter-free" title="Atajo: 3" type="button" aria-pressed="false">Resalt. libre</button>
+      <button class="tool-btn" data-tool="highlighter-straight" title="Atajo: 4" type="button" aria-pressed="false">Resalt. recto</button>
+      <button class="tool-btn" data-tool="eraser" title="Atajo: 5" type="button" aria-pressed="false">Goma</button>
+    </div>
+    <div class="group" aria-label="Colores">
+      <button type="button" class="swatch active" data-color="#1C1B19" style="background:#1C1B19" aria-label="Carbón"></button>
+      <button type="button" class="swatch" data-color="#2563eb" style="background:#2563eb" aria-label="Azul"></button>
+      <button type="button" class="swatch" data-color="#dc2626" style="background:#dc2626" aria-label="Rojo"></button>
+      <button type="button" class="swatch" data-color="#16a34a" style="background:#16a34a" aria-label="Verde oscuro"></button>
+      <button type="button" class="swatch" data-color="#7c3aed" style="background:#7c3aed" aria-label="Violeta"></button>
+      <button type="button" class="swatch" data-color="#facc15" style="background:#facc15" aria-label="Amarillo"></button>
+      <button type="button" class="swatch" data-color="#4ade80" style="background:#4ade80" aria-label="Verde flúor"></button>
+    </div>
+    <div class="group">
+      <select id="select-width" class="tool-select" aria-label="Grosor del trazo">
+        <option value="0.35">Micro</option><option value="0.55" selected>Extrafino</option><option value="0.78">Fino</option><option value="1">Medio</option><option value="1.45">Grueso</option>
+      </select>
+      <select id="select-paper" class="tool-select" aria-label="Papel">
+        <option value="plain">Liso</option><option value="lined">Rayado</option><option value="grid">Cuadriculado</option><option value="dots">Puntos</option>
+      </select>
+      <button id="btn-undo" class="tool-btn" type="button" title="Ctrl+Z">Deshacer</button>
+      <button id="btn-redo" class="tool-btn" type="button" title="Ctrl+Shift+Z">Rehacer</button>
+      <button id="btn-stab" class="tool-btn active" type="button">Letra fluida: ON</button>
+      <button id="btn-palm" class="tool-btn" type="button">Solo lápiz: OFF</button>
+      <button id="btn-zoom-out" class="tool-btn" type="button" aria-label="Alejar">-</button>
+      <button id="btn-zoom-reset" class="tool-btn" type="button">100%</button>
+      <button id="btn-zoom-in" class="tool-btn" type="button" aria-label="Acercar">+</button>
+      <div class="page-nav">
+        <button id="btn-prev" class="tool-btn" type="button" aria-label="Página anterior">‹</button>
+        <input id="page-input" class="tool-select" type="number" min="1" value="1" aria-label="Página actual" />
+        <span id="page-total">/ 1</span>
+        <button id="btn-next" class="tool-btn" type="button" aria-label="Página siguiente">›</button>
       </div>
     </div>
+  </div>
+  <div id="scroll"><div id="pages"></div></div>
+</section>
+<div id="toast" class="hidden" role="status" aria-live="polite"></div>
 
-    <div id="canvas-scroll-area"><div id="pages-stack"></div></div>
-  </section>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getFirestore, collection, doc, getDocs, setDoc, onSnapshot, writeBatch, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-  <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
-  <script type="module">
-    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-    import {
-      getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
-      getRedirectResult, signOut, onAuthStateChanged
-    } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-    import {
-      getFirestore, collection, doc, getDocs, setDoc, deleteDoc,
-      onSnapshot, writeBatch
-    } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const firebaseConfig = {
+  apiKey: "AIzaSyDmruJA_Ornq1tSTBtGBGEbSw_dqQzIYjM", authDomain: "trazo-notes.firebaseapp.com", projectId: "trazo-notes",
+  storageBucket: "trazo-notes.firebasestorage.app", messagingSenderId: "137673637655",
+  appId: "1:137673637655:web:04d1e18417c478e67e4152", measurementId: "G-TS4V2Z939M"
+};
+const fbApp = initializeApp(firebaseConfig), auth = getAuth(fbApp), fsDb = getFirestore(fbApp), provider = new GoogleAuthProvider();
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyDmruJA_Ornq1tSTBtGBGEbSw_dqQzIYjM",
-      authDomain: "trazo-notes.firebaseapp.com",
-      projectId: "trazo-notes",
-      storageBucket: "trazo-notes.firebasestorage.app",
-      messagingSenderId: "137673637655",
-      appId: "1:137673637655:web:04d1e18417c478e67e4152",
-      measurementId: "G-TS4V2Z939M"
-    };
+const A4_W = 595.28, A4_H = 841.89, DB_NAME = 'trazo_db', DB_STORE = 'notes', LEGACY_KEY = 'trazo_notes_v1', PENDING_DEL_KEY = 'trazo_pending_del';
+const PDFJS_VER = '3.11.174', CHUNK = 450000, INLINE_MAX = 400000;
 
-    const fbApp = initializeApp(firebaseConfig);
-    const auth = getAuth(fbApp);
-    const fsDb = getFirestore(fbApp);
-    const googleProvider = new GoogleAuthProvider();
+let currentUser = null, unsubscribeCloud = null, dbPromise = null;
+const state = { notes: [], currentNoteId: null, page: 0, tool: 'pen-uniform', color: '#1C1B19', widthScale: .55, zoom: 1, palmOnly: false, stabilizer: true, pdfDoc: null, views: [], filter: '' };
+const libs = { pdfjs: null, pdfLib: null };
+const hist = {};
+const $ = (id) => document.getElementById(id);
+const el = { home: $('home-view'), editor: $('editor-view'), grid: $('grid'), empty: $('empty'), emptyTitle: $('empty-title'), emptyDesc: $('empty-desc'),
+  pdfInput: $('pdf-input'), title: $('title-input'), pill: $('sync-pill'), pageInput: $('page-input'), pageTotal: $('page-total'), scroll: $('scroll'),
+  pages: $('pages'), width: $('select-width'), paper: $('select-paper'), zoomReset: $('btn-zoom-reset'), toast: $('toast'),
+  login: $('btn-login'), logout: $('btn-logout'), syncAll: $('btn-sync-all'), chip: $('user-chip') };
 
-    const A4_WIDTH = 595.28, A4_HEIGHT = 841.89;
-    const DB_NAME = 'trazo_db', DB_STORE = 'notes', LEGACY_STORAGE_KEY = 'trazo_notes_v1';
-    const PDFJS_VER = '3.11.174';
-    const PDF_CHUNK_SIZE = 450000;
+let toastTimer;
+function toast(msg, ms = 3400) { el.toast.textContent = msg; el.toast.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.toast.classList.add('hidden'), ms); }
+const setBusy = (id, b) => { const e = $(id); if (e) e.disabled = b; };
 
-    let currentUser = null;
-    let unsubscribeCloud = null;
-    let dbPromise = null;
+/* ===== IndexedDB + guardado con debounce ===== */
+function openDb() {
+  return dbPromise || (dbPromise = new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = (e) => { if (!e.target.result.objectStoreNames.contains(DB_STORE)) e.target.result.createObjectStore(DB_STORE, { keyPath: 'id' }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+}
+async function dbTx(mode, fn) {
+  const db = await openDb();
+  return new Promise((res, rej) => { const tx = db.transaction(DB_STORE, mode); const out = fn(tx.objectStore(DB_STORE)); tx.oncomplete = () => res(out && out.result); tx.onerror = () => rej(tx.error); });
+}
+async function saveNoteToDb(note) {
+  try { await dbTx('readwrite', (s) => s.put(note)); }
+  catch (err) { console.error(err); toast(err && err.name === 'QuotaExceededError' ? 'Almacenamiento lleno: borrá notas viejas' : 'No se pudo guardar localmente', 5000); }
+}
+const deleteNoteFromDb = (id) => dbTx('readwrite', (s) => s.delete(id));
 
-    const state = {
-      notes: [],
-      currentNoteId: null,
-      currentPageIndex: 0,
-      tool: 'pen-uniform',
-      color: '#1C1B19',
-      widthScale: 0.55,
-      zoom: 1,
-      palmOnly: false,
-      stabilizer: true,
-      pdfDoc: null,
-      pageViews: [],
-      filter: ''
-    };
-    const redoStacks = {};
-    const libCache = { pdfjs: null, pdfLib: null };
+const saveTimers = {}, cloudTimers = {};
+function scheduleSave(note) {
+  clearTimeout(saveTimers[note.id]);
+  saveTimers[note.id] = setTimeout(() => { delete saveTimers[note.id]; saveNoteToDb(note); }, 600);
+  if (currentUser) {
+    clearTimeout(cloudTimers[note.id]);
+    cloudTimers[note.id] = setTimeout(() => { delete cloudTimers[note.id]; syncNoteToCloud(note, true); }, 1800);
+  }
+}
+function flushSaves() {
+  for (const id of Object.keys(saveTimers)) { clearTimeout(saveTimers[id]); delete saveTimers[id]; const n = state.notes.find((x) => x.id === id); if (n) saveNoteToDb(n); }
+  if (currentUser) for (const id of Object.keys(cloudTimers)) { clearTimeout(cloudTimers[id]); delete cloudTimers[id]; const n = state.notes.find((x) => x.id === id); if (n && n.dirty) syncNoteToCloud(n, true); }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushSaves(); });
+window.addEventListener('pagehide', flushSaves);
 
-    const $ = (id) => document.getElementById(id);
-    const homeView = $('home-view'), editorView = $('editor-view'), notesGrid = $('notes-grid'),
-      emptyState = $('empty-state'), emptyTitle = $('empty-title'), emptyDesc = $('empty-desc'),
-      pdfFileInput = $('pdf-file-input'), noteTitleInput = $('note-title-input'),
-      syncStatusPill = $('sync-status-pill'), pageIndicator = $('page-indicator'),
-      scrollArea = $('canvas-scroll-area'), pagesStack = $('pages-stack'),
-      selectWidth = $('select-width'), selectPaper = $('select-paper'),
-      btnZoomReset = $('btn-zoom-reset'), toastEl = $('toast'),
-      btnAuthLogin = $('btn-auth-login'), btnAuthLogout = $('btn-auth-logout'),
-      btnSyncAll = $('btn-sync-all'), userChip = $('user-chip');
-
-    let toastTimer = null;
-    function showToast(msg, duration = 3400) {
-      toastEl.textContent = msg;
-      toastEl.classList.remove('hidden');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.add('hidden'), duration);
+async function loadAllNotesFromDb() {
+  const notes = (await dbTx('readonly', (s) => s.getAll())) || [];
+  try {
+    const raw = localStorage.getItem(LEGACY_KEY);
+    if (raw) {
+      const legacy = JSON.parse(raw);
+      if (Array.isArray(legacy)) for (const ln of legacy) if (!notes.some((n) => n.id === ln.id)) { notes.push(ln); await saveNoteToDb(ln); }
+      localStorage.removeItem(LEGACY_KEY);
     }
-    function setBusy(ids, busy) { ids.forEach((id) => { const el = $(id); if (el) el.disabled = busy; }); }
+  } catch (e) { console.warn('Error migrando localStorage:', e); }
+  notes.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+  state.notes = notes;
+}
 
-    /* ===== INDEXEDDB + GUARDADO CON DEBOUNCE ===== */
-    function openDb() {
-      if (dbPromise) return dbPromise;
-      dbPromise = new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE, { keyPath: 'id' });
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      return dbPromise;
-    }
+const getNote = () => state.notes.find((n) => n.id === state.currentNoteId) || null;
 
-    async function saveNoteToDb(note) {
-      try {
-        const db = await openDb();
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction(DB_STORE, 'readwrite');
-          tx.objectStore(DB_STORE).put(note);
-          tx.oncomplete = resolve;
-          tx.onerror = () => reject(tx.error);
-        });
-      } catch (err) {
-        console.error(err);
-        showToast(err && err.name === 'QuotaExceededError'
-          ? 'Almacenamiento lleno: borrá notas viejas para liberar espacio'
-          : 'No se pudo guardar localmente', 5000);
-      }
-    }
+function updatePill(note) {
+  if (!note) return;
+  el.pill.classList.remove('synced', 'dirty');
+  if (!currentUser) el.pill.textContent = 'Solo local';
+  else if (note.dirty) { el.pill.textContent = 'Sin sincronizar'; el.pill.classList.add('dirty'); }
+  else if (note.cloudSynced) { el.pill.textContent = 'Sincronizado'; el.pill.classList.add('synced'); }
+  else { el.pill.textContent = 'Pendiente'; el.pill.classList.add('dirty'); }
+}
+function markDirty(note) {
+  if (!note) return;
+  note.dirty = true; note.rev = (note.rev || 0) + 1; note.updatedAt = new Date().toISOString();
+  updatePill(note); scheduleSave(note);
+}
+const blankPage = (orientation = 'portrait') => ({ orientation, strokes: [] });
 
-    const saveTimers = {};
-    const cloudTimers = {};
+async function createNewNote(title = 'Nota A4', pages = [blankPage()], pdfDataUrl = null, paperTemplate = 'plain') {
+  const note = { id: 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), title, updatedAt: new Date().toISOString(), pdfDataUrl, hasPdf: !!pdfDataUrl,
+    pdfChunkCount: 0, pdfSynced: false, cloudSynced: false, paperTemplate, dirty: true, rev: 1, remoteStamp: 0, pages };
+  state.notes.unshift(note);
+  await saveNoteToDb(note); renderGrid();
+  if (currentUser) syncNoteToCloud(note, true);
+  return note;
+}
 
-    function scheduleSave(note) {
-      clearTimeout(saveTimers[note.id]);
-      saveTimers[note.id] = setTimeout(() => {
-        delete saveTimers[note.id];
-        saveNoteToDb(note);
-      }, 600);
+/* ===== Deshacer / rehacer (incluye la goma y el borrado) ===== */
+const H = (id) => hist[id] || (hist[id] = { u: [], r: [] });
+function pushAction(note, act) { if (!act.ops.length) return; const h = H(note.id); h.u.push(act); if (h.u.length > 200) h.u.shift(); h.r = []; }
+function removeStroke(arr, s) { const i = arr.indexOf(s); if (i >= 0) arr.splice(i, 1); }
+function applyAction(note, act, undo) {
+  const strokes = note.pages[act.page] && note.pages[act.page].strokes; if (!strokes) return;
+  if (undo) for (let i = act.ops.length - 1; i >= 0; i--) { const o = act.ops[i]; o.t === 'a' ? removeStroke(strokes, o.s) : strokes.splice(o.i, 0, o.s); }
+  else for (const o of act.ops) { o.t === 'a' ? strokes.push(o.s) : removeStroke(strokes, o.s); }
+  const v = state.views[act.page]; if (v) redrawStrokes(v, note.pages[act.page]);
+  markDirty(note);
+}
+function undo() { const n = getNote(); if (!n) return; const h = H(n.id), a = h.u.pop(); if (!a) return; applyAction(n, a, true); h.r.push(a); }
+function redo() { const n = getNote(); if (!n) return; const h = H(n.id), a = h.r.pop(); if (!a) return; applyAction(n, a, false); h.u.push(a); }
 
-      if (currentUser) {
-        clearTimeout(cloudTimers[note.id]);
-        cloudTimers[note.id] = setTimeout(() => {
-          delete cloudTimers[note.id];
-          syncNoteToCloud(note, true);
-        }, 1800);
-      }
-    }
+/* ===== Firebase: auth y Firestore ===== */
+function updateAuthUi(user) {
+  el.login.classList.toggle('hidden', !!user); el.logout.classList.toggle('hidden', !user); el.syncAll.classList.toggle('hidden', !user); el.chip.classList.toggle('hidden', !user);
+  if (user) el.chip.textContent = user.displayName ? user.displayName.split(' ')[0] : (user.email || 'Conectado');
+  updatePill(getNote());
+}
+async function loginWithGoogle() {
+  try { await signInWithPopup(auth, provider); }
+  catch (err) {
+    const redirectCodes = ['auth/popup-blocked', 'auth/cancelled-popup-request', 'auth/operation-not-supported-in-this-environment'];
+    if (err && redirectCodes.includes(err.code)) await signInWithRedirect(auth, provider);
+    else if (err && err.code !== 'auth/popup-closed-by-user') { console.error(err); toast('No se pudo iniciar sesión. Verificá que el dominio esté autorizado en Firebase.'); }
+  }
+}
+const chunkCol = (uid, id, sub) => collection(fsDb, 'users', uid, 'notes', id, sub);
 
-    function flushSaves() {
-      Object.keys(saveTimers).forEach((id) => {
-        clearTimeout(saveTimers[id]); delete saveTimers[id];
-        const n = state.notes.find((x) => x.id === id);
-        if (n) saveNoteToDb(n);
-      });
-      if (currentUser) {
-        Object.keys(cloudTimers).forEach((id) => {
-          clearTimeout(cloudTimers[id]); delete cloudTimers[id];
-          const n = state.notes.find((x) => x.id === id);
-          if (n && n.dirty) syncNoteToCloud(n, true);
-        });
-      }
-    }
+async function uploadChunks(uid, id, sub, data, perBatch) {
+  const total = Math.ceil(data.length / CHUNK);
+  for (let i = 0; i < total; i += perBatch) {
+    const b = writeBatch(fsDb);
+    for (let j = i; j < Math.min(i + perBatch, total); j++) b.set(doc(fsDb, 'users', uid, 'notes', id, sub, String(j)), { index: j, data: data.slice(j * CHUNK, (j + 1) * CHUNK) });
+    await b.commit();
+  }
+  return total;
+}
+async function downloadChunks(uid, id, sub, expected) {
+  const snap = await getDocs(chunkCol(uid, id, sub)), arr = [];
+  snap.forEach((d) => { const v = d.data(); if (!expected || v.index < expected) arr[v.index] = v.data; });
+  return arr.join('');
+}
+async function pruneChunks(uid, id, sub, keep) {
+  const snap = await getDocs(chunkCol(uid, id, sub));
+  const refs = snap.docs.filter((d) => Number(d.id) >= keep).map((d) => d.ref);
+  for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(fsDb); refs.slice(i, i + 400).forEach((r) => b.delete(r)); await b.commit(); }
+}
+async function downloadPdfChunks(uid, note) {
+  const joined = await downloadChunks(uid, note.id, 'pdfChunks', note.pdfChunkCount);
+  if (joined) { note.pdfDataUrl = joined; note.pdfSynced = true; await saveNoteToDb(note); }
+  return joined || null;
+}
+function compactPages(pages) {
+  const r = (v, k) => Math.round(v * k) / k;
+  return (pages || []).map((p) => ({ ...p, strokes: (p.strokes || []).map((s) => ({ ...s, points: (s.points || []).map((pt) => ({ x: r(pt.x, 1e4), y: r(pt.y, 1e4), pressure: r(pt.pressure || .5, 100) })) })) }));
+}
 
-    document.addEventListener('visibilitychange', () => { if (document.hidden) flushSaves(); });
-    window.addEventListener('pagehide', flushSaves);
-
-    async function loadAllNotesFromDb() {
-      const db = await openDb();
-      const notes = await new Promise((resolve, reject) => {
-        const req = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => reject(req.error);
-      });
-      try {
-        const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
-        if (raw) {
-          const legacy = JSON.parse(raw);
-          if (Array.isArray(legacy)) {
-            for (const ln of legacy) {
-              if (!notes.some((n) => n.id === ln.id)) {
-                notes.push(ln);
-                await saveNoteToDb(ln);
-              }
-            }
-          }
-          localStorage.removeItem(LEGACY_STORAGE_KEY);
-        }
-      } catch (e) { console.warn('Error migrando localStorage:', e); }
-      notes.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
-      state.notes = notes;
-    }
-
-    async function deleteNoteFromDb(id) {
-      const db = await openDb();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(DB_STORE, 'readwrite');
-        tx.objectStore(DB_STORE).delete(id);
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error);
-      });
-    }
-
-    function getCurrentNote() { return state.notes.find((n) => n.id === state.currentNoteId) || null; }
-
-    function updateSyncPill(note) {
-      if (!note) return;
-      syncStatusPill.classList.remove('synced', 'dirty');
-      if (!currentUser) {
-        syncStatusPill.textContent = 'Solo local';
-      } else if (note.dirty) {
-        syncStatusPill.textContent = 'Sin sincronizar';
-        syncStatusPill.classList.add('dirty');
-      } else if (note.cloudSynced) {
-        syncStatusPill.textContent = 'Sincronizado';
-        syncStatusPill.classList.add('synced');
-      } else {
-        syncStatusPill.textContent = 'Pendiente';
-        syncStatusPill.classList.add('dirty');
-      }
-    }
-
-    function markNoteDirty(note) {
-      if (!note) return;
-      note.dirty = true;
-      note.updatedAt = new Date().toISOString();
-      updateSyncPill(note);
-      scheduleSave(note);
-    }
-
-    function createBlankPage(orientation = 'portrait') { return { orientation, strokes: [] }; }
-
-    async function createNewNote(title = 'Nota A4', pages = [createBlankPage()], pdfDataUrl = null, paperTemplate = 'plain') {
-      const note = {
-        id: 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-        title,
-        updatedAt: new Date().toISOString(),
-        pdfDataUrl,
-        hasPdf: !!pdfDataUrl,
-        pdfChunkCount: 0,
-        pdfSynced: false,
-        cloudSynced: false,
-        paperTemplate,
-        dirty: true,
-        pages
-      };
-      state.notes.unshift(note);
-      await saveNoteToDb(note);
-      renderNotesGrid();
-      if (currentUser) syncNoteToCloud(note, true);
-      return note;
-    }
-
-    /* ===== FIREBASE AUTH Y FIRESTORE ===== */
-    function updateAuthUi(user) {
-      if (user) {
-        btnAuthLogin.classList.add('hidden');
-        btnAuthLogout.classList.remove('hidden');
-        btnSyncAll.classList.remove('hidden');
-        userChip.classList.remove('hidden');
-        userChip.textContent = user.displayName ? user.displayName.split(' ')[0] : (user.email || 'Conectado');
-      } else {
-        btnAuthLogin.classList.remove('hidden');
-        btnAuthLogout.classList.add('hidden');
-        btnSyncAll.classList.add('hidden');
-        userChip.classList.add('hidden');
-      }
-      const curr = getCurrentNote();
-      if (curr) updateSyncPill(curr);
-    }
-
-    async function loginWithGoogle() {
-      try {
-        await signInWithPopup(auth, googleProvider);
-      } catch (err) {
-        if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/cancelled-popup-request')) {
-          await signInWithRedirect(auth, googleProvider);
-        } else if (err && err.code !== 'auth/popup-closed-by-user') {
-          console.error(err);
-          showToast('No se pudo iniciar sesión. Verificá que el dominio esté autorizado en Firebase.');
-        }
-      }
-    }
-
-    async function uploadPdfChunks(uid, note) {
-      const data = note.pdfDataUrl || '';
-      const total = Math.ceil(data.length / PDF_CHUNK_SIZE);
-      for (let i = 0; i < total; i += 10) {
-        const batch = writeBatch(fsDb);
-        for (let j = i; j < Math.min(i + 10, total); j++) {
-          const ref = doc(fsDb, 'users', uid, 'notes', note.id, 'pdfChunks', String(j));
-          batch.set(ref, { index: j, data: data.slice(j * PDF_CHUNK_SIZE, (j + 1) * PDF_CHUNK_SIZE) });
-        }
-        await batch.commit();
-      }
-      note.pdfChunkCount = total;
+const syncing = new Set();
+async function syncNoteToCloud(note, silent = false) {
+  if (!currentUser || !note) return;
+  if (syncing.has(note.id)) { note._resync = true; return; }
+  syncing.add(note.id);
+  try {
+    const uid = currentUser.uid, revAtStart = note.rev || 0;
+    if (note.pdfDataUrl && !note.pdfSynced) {
+      if (!silent) toast('Subiendo PDF a la nube...', 8000);
+      note.pdfChunkCount = await uploadChunks(uid, note.id, 'pdfChunks', note.pdfDataUrl, 10);
+      await pruneChunks(uid, note.id, 'pdfChunks', note.pdfChunkCount);
       note.pdfSynced = true;
     }
+    const json = JSON.stringify(compactPages(note.pages));
+    let inline = json, pageChunkCount = 0;
+    if (json.length > INLINE_MAX) { pageChunkCount = await uploadChunks(uid, note.id, 'pageChunks', json, 5); inline = ''; }
+    if (pageChunkCount || note.hadPageChunks) await pruneChunks(uid, note.id, 'pageChunks', pageChunkCount);
+    note.hadPageChunks = !!pageChunkCount;
+    await setDoc(doc(fsDb, 'users', uid, 'notes', note.id), {
+      id: note.id, title: note.title || 'Nota A4', updatedAt: note.updatedAt || new Date().toISOString(), serverUpdated: serverTimestamp(),
+      paperTemplate: note.paperTemplate || 'plain', hasPdf: !!(note.pdfDataUrl || note.hasPdf), pdfChunkCount: note.pdfChunkCount || 0,
+      pageChunkCount, pagesJson: inline, deleted: false
+    }, { merge: true });
+    if ((note.rev || 0) === revAtStart) note.dirty = false; else scheduleSave(note); // cambios durante la subida: no marcar como sincronizada
+    note.cloudSynced = true;
+    await saveNoteToDb(note);
+    if (state.currentNoteId === note.id) updatePill(note);
+    renderGrid();
+    if (!silent) toast('Guardado en la nube');
+  } catch (err) {
+    console.error('Error sincronizando con Firebase:', err);
+    if (!silent) toast('No se pudo guardar en la nube. Seguís trabajando local.');
+  } finally {
+    syncing.delete(note.id);
+    if (note._resync) { note._resync = false; scheduleSave(note); }
+  }
+}
 
-    async function downloadPdfChunks(uid, note) {
-      const snap = await getDocs(collection(fsDb, 'users', uid, 'notes', note.id, 'pdfChunks'));
-      const arr = [];
-      snap.forEach((d) => { const v = d.data(); arr[v.index] = v.data; });
-      const joined = arr.join('');
-      if (joined) {
-        note.pdfDataUrl = joined;
-        note.pdfSynced = true;
-        await saveNoteToDb(note);
+/* Borrados: tombstone en Firestore + cola local si falla (offline) */
+const getPendingDel = () => { try { return JSON.parse(localStorage.getItem(PENDING_DEL_KEY) || '[]'); } catch { return []; } };
+const setPendingDel = (a) => { try { localStorage.setItem(PENDING_DEL_KEY, JSON.stringify(a)); } catch {} };
+async function deleteNoteFromCloud(noteId) {
+  const uid = currentUser.uid;
+  await pruneChunks(uid, noteId, 'pdfChunks', 0);
+  await pruneChunks(uid, noteId, 'pageChunks', 0);
+  await setDoc(doc(fsDb, 'users', uid, 'notes', noteId), { id: noteId, deleted: true, title: '', pagesJson: '', pageChunkCount: 0, pdfChunkCount: 0, hasPdf: false, updatedAt: new Date().toISOString(), serverUpdated: serverTimestamp() });
+}
+async function processPendingDeletes() {
+  if (!currentUser) return;
+  const left = [];
+  for (const id of getPendingDel()) { try { await deleteNoteFromCloud(id); } catch (e) { console.warn('Borrado pendiente falló:', e); left.push(id); } }
+  setPendingDel(left);
+}
+
+function startCloudListener(uid) {
+  if (unsubscribeCloud) unsubscribeCloud();
+  unsubscribeCloud = onSnapshot(collection(fsDb, 'users', uid, 'notes'), async (snap) => {
+    let changed = false;
+    for (const ds of snap.docs) {
+      if (ds.metadata.hasPendingWrites) continue;
+      const r = ds.data();
+      const stamp = (r.serverUpdated && r.serverUpdated.toMillis && r.serverUpdated.toMillis()) || Date.parse(r.updatedAt || 0) || 0; // reloj del servidor, no del dispositivo
+      if (r.deleted) {
+        if (state.notes.some((n) => n.id === r.id)) { state.notes = state.notes.filter((n) => n.id !== r.id); await deleteNoteFromDb(r.id); changed = true; }
+        continue;
       }
-      return joined || null;
-    }
-
-    function compactPages(pages) {
-      return (pages || []).map((p) => ({
-        ...p,
-        strokes: (p.strokes || []).map((s) => ({
-          ...s,
-          points: (s.points || []).map((pt) => ({
-            x: Math.round(pt.x * 10000) / 10000,
-            y: Math.round(pt.y * 10000) / 10000,
-            pressure: Math.round((pt.pressure || 0.5) * 100) / 100
-          }))
-        }))
-      }));
-    }
-
-    async function uploadPageChunks(uid, noteId, pagesJson) {
-      const total = Math.ceil(pagesJson.length / PDF_CHUNK_SIZE);
-      for (let i = 0; i < total; i += 5) {
-        const batch = writeBatch(fsDb);
-        for (let j = i; j < Math.min(i + 5, total); j++) {
-          const ref = doc(fsDb, 'users', uid, 'notes', noteId, 'pageChunks', String(j));
-          batch.set(ref, { index: j, data: pagesJson.slice(j * PDF_CHUNK_SIZE, (j + 1) * PDF_CHUNK_SIZE) });
-        }
-        await batch.commit();
-      }
-      return total;
-    }
-
-    async function downloadPageChunks(uid, noteId, expectedCount) {
-      const snap = await getDocs(collection(fsDb, 'users', uid, 'notes', noteId, 'pageChunks'));
-      const arr = [];
-      snap.forEach((d) => {
-        const v = d.data();
-        if (!expectedCount || v.index < expectedCount) arr[v.index] = v.data;
-      });
-      return arr.join('');
-    }
-
-    const syncingIds = new Set();
-
-    async function syncNoteToCloud(note, silent = false) {
-      if (!currentUser || !note) return;
-      if (syncingIds.has(note.id)) return;
-      syncingIds.add(note.id);
-      try {
-        const uid = currentUser.uid;
-        if (note.pdfDataUrl && !note.pdfSynced) {
-          if (!silent) showToast('Subiendo PDF a la nube...', 8000);
-          await uploadPdfChunks(uid, note);
-        }
-        const pagesJson = JSON.stringify(compactPages(note.pages || []));
-        let inlinePagesJson = pagesJson;
-        let pageChunkCount = 0;
-
-        if (pagesJson.length > 400000) {
-          pageChunkCount = await uploadPageChunks(uid, note.id, pagesJson);
-          inlinePagesJson = '';
-        }
-
-        const ref = doc(fsDb, 'users', uid, 'notes', note.id);
-        await setDoc(ref, {
-          id: note.id,
-          title: note.title || 'Nota A4',
-          updatedAt: note.updatedAt || new Date().toISOString(),
-          paperTemplate: note.paperTemplate || 'plain',
-          hasPdf: !!(note.pdfDataUrl || note.hasPdf),
-          pdfChunkCount: note.pdfChunkCount || 0,
-          pageChunkCount,
-          pagesJson: inlinePagesJson
-        }, { merge: true });
-
-        note.dirty = false;
-        note.cloudSynced = true;
-        await saveNoteToDb(note);
-        if (state.currentNoteId === note.id) updateSyncPill(note);
-        renderNotesGrid();
-        if (!silent) showToast('Guardado en la nube');
-      } catch (err) {
-        console.error('Error sincronizando con Firebase:', err);
-        if (!silent) showToast('No se pudo guardar en la nube. Seguís trabajando local.');
-      } finally {
-        syncingIds.delete(note.id);
-      }
-    }
-
-    async function deleteNoteFromCloud(noteId) {
-      if (!currentUser) return;
-      try {
-        const uid = currentUser.uid;
-        for (const sub of ['pdfChunks', 'pageChunks']) {
-          const snap = await getDocs(collection(fsDb, 'users', uid, 'notes', noteId, sub));
-          if (!snap.empty) {
-            const batch = writeBatch(fsDb);
-            snap.forEach((d) => batch.delete(d.ref));
-            await batch.commit();
-          }
-        }
-        await deleteDoc(doc(fsDb, 'users', uid, 'notes', noteId));
-      } catch (err) {
-        console.warn('Error borrando en la nube:', err);
-      }
-    }
-
-    function startCloudListener(uid) {
-      if (unsubscribeCloud) unsubscribeCloud();
-      const notesCol = collection(fsDb, 'users', uid, 'notes');
-      unsubscribeCloud = onSnapshot(notesCol, async (snap) => {
-        let changed = false;
-        for (const docSnap of snap.docs) {
-          const remote = docSnap.data();
-          const local = state.notes.find((n) => n.id === remote.id);
-          const needsUpdate = !local || (!local.dirty && new Date(remote.updatedAt || 0) > new Date(local.updatedAt || 0));
-          if (!needsUpdate) continue;
-
-          let rawPages = remote.pagesJson || '';
-          if (!rawPages && remote.pageChunkCount > 0) {
-            rawPages = await downloadPageChunks(uid, remote.id, remote.pageChunkCount);
-          }
-          let remotePages = [createBlankPage()];
-          try { if (rawPages) remotePages = JSON.parse(rawPages); } catch {}
-
-          const existingNow = state.notes.find((n) => n.id === remote.id);
-          if (!existingNow) {
-            const created = {
-              id: remote.id,
-              title: remote.title || 'Nota A4',
-              updatedAt: remote.updatedAt || new Date().toISOString(),
-              pdfDataUrl: null,
-              hasPdf: !!remote.hasPdf,
-              pdfChunkCount: remote.pdfChunkCount || 0,
-              pdfSynced: !!remote.hasPdf,
-              cloudSynced: true,
-              paperTemplate: remote.paperTemplate || 'plain',
-              dirty: false,
-              pages: remotePages
-            };
-            state.notes.push(created);
-            await saveNoteToDb(created);
-            changed = true;
-          } else if (!existingNow.dirty && new Date(remote.updatedAt || 0) > new Date(existingNow.updatedAt || 0)) {
-            existingNow.title = remote.title || existingNow.title;
-            existingNow.updatedAt = remote.updatedAt;
-            existingNow.paperTemplate = remote.paperTemplate || 'plain';
-            existingNow.pages = remotePages;
-            existingNow.hasPdf = !!remote.hasPdf;
-            existingNow.pdfChunkCount = remote.pdfChunkCount || existingNow.pdfChunkCount || 0;
-            existingNow.cloudSynced = true;
-            await saveNoteToDb(existingNow);
-            changed = true;
-            if (state.currentNoteId === existingNow.id) {
-              noteTitleInput.value = existingNow.title;
-              selectPaper.value = existingNow.paperTemplate;
-              state.pageViews.forEach((v) => {
-                if (v.rendered && existingNow.pages[v.index]) redrawStrokesCanvas(v, existingNow.pages[v.index]);
-              });
-            }
-          }
-        }
-        if (changed) {
-          state.notes.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
-          renderNotesGrid();
-        }
-      }, (err) => {
-        console.error('Error escuchando Firestore:', err);
-      });
-    }
-
-    async function syncAllPending() {
-      if (!currentUser) return;
-      setBusy(['btn-sync-all'], true);
-      try {
-        let uploaded = 0;
-        for (const n of state.notes) {
-          if (n.dirty || !n.cloudSynced) {
-            await syncNoteToCloud(n, true);
-            uploaded++;
-          }
-        }
-        showToast(uploaded ? `${uploaded} nota(s) sincronizada(s)` : 'Todo está al día');
-      } finally {
-        setBusy(['btn-sync-all'], false);
-      }
-    }
-
-    getRedirectResult(auth).catch((e) => console.warn(e));
-
-    /* ===== GRILLA DE NOTAS ===== */
-    function renderNotesGrid() {
-      notesGrid.innerHTML = '';
-      const q = state.filter.trim().toLowerCase();
-      const list = state.notes.filter((n) => !q || (n.title || '').toLowerCase().includes(q));
-      if (!list.length) {
-        emptyState.classList.remove('hidden');
-        if (state.notes.length > 0 && q) {
-          emptyTitle.textContent = 'Sin resultados';
-          emptyDesc.textContent = `No se encontraron notas con "${state.filter.trim()}".`;
-        } else {
-          emptyTitle.textContent = 'Todavía no tenés notas';
-          emptyDesc.innerHTML = 'Creá una hoja A4, subí un PDF o tocá <strong>Conectar Google</strong> para sincronizar tus notas entre dispositivos.';
-        }
-        return;
-      }
-      emptyState.classList.add('hidden');
-      list.forEach((note) => {
-        const card = document.createElement('article');
-        card.className = 'note-card';
-        card.addEventListener('click', () => openNote(note.id));
-
-        const top = document.createElement('div');
-        const badges = document.createElement('div');
-        badges.className = 'note-badges';
-        const add = (txt, cls) => {
-          const s = document.createElement('span');
-          s.className = 'badge ' + (cls || '');
-          s.textContent = txt;
-          badges.appendChild(s);
-        };
-        add(note.pdfDataUrl || note.hasPdf ? 'PDF' : 'Hoja A4');
-        if (note.dirty) add('Sin sincronizar', 'badge-dirty');
-        else if (note.cloudSynced) add('Nube', 'badge-cloud');
-
-        const h3 = document.createElement('h3');
-        h3.className = 'note-title';
-        h3.textContent = note.title || 'Nota sin título';
-
-        const meta = document.createElement('p');
-        meta.className = 'note-meta';
-        const d = new Date(note.updatedAt || Date.now()).toLocaleDateString('es-AR', {
-          day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
-        });
-        meta.textContent = `${(note.pages || []).length} pág. · ${d}`;
-        top.append(badges, h3, meta);
-
-        const footer = document.createElement('div');
-        footer.className = 'note-card-footer';
-        const openBtn = document.createElement('button');
-        openBtn.type = 'button'; openBtn.className = 'btn'; openBtn.textContent = 'Abrir';
-        openBtn.addEventListener('click', (e) => { e.stopPropagation(); openNote(note.id); });
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button'; delBtn.className = 'btn btn-danger'; delBtn.textContent = 'Borrar';
-        delBtn.addEventListener('click', async (e) => {
-          e.stopPropagation();
-          const msg = currentUser
-            ? `¿Borrar "${note.title}" de este dispositivo y de la nube?`
-            : `¿Borrar "${note.title}" de este dispositivo?`;
-          if (!confirm(msg)) return;
-          state.notes = state.notes.filter((x) => x.id !== note.id);
-          clearTimeout(saveTimers[note.id]); delete saveTimers[note.id];
-          clearTimeout(cloudTimers[note.id]); delete cloudTimers[note.id];
-          await deleteNoteFromDb(note.id);
-          if (currentUser) await deleteNoteFromCloud(note.id);
-          renderNotesGrid();
-          showToast('Nota borrada');
-        });
-
-        footer.append(openBtn, delBtn);
-        card.append(top, footer);
-        notesGrid.appendChild(card);
-      });
-    }
-
-    /* ===== LIBRERÍAS PDF ===== */
-    function loadScriptWithFallback(urls) {
-      return new Promise((resolve, reject) => {
-        let i = 0;
-        const next = () => {
-          if (i >= urls.length) return reject(new Error('No se pudo cargar librería'));
-          const s = document.createElement('script');
-          s.src = urls[i++]; s.async = true;
-          s.onload = () => resolve(); s.onerror = next;
-          document.head.appendChild(s);
-        };
-        next();
-      });
-    }
-
-    async function ensurePdfJs() {
-      if (libCache.pdfjs) return libCache.pdfjs;
-      if (!window.pdfjsLib) {
-        await loadScriptWithFallback([
-          `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/build/pdf.min.js`,
-          `https://unpkg.com/pdfjs-dist@${PDFJS_VER}/build/pdf.min.js`
-        ]);
-      }
-      try {
-        const workerUrl = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/build/pdf.worker.min.js`;
-        const blob = new Blob([`importScripts("${workerUrl}");`], { type: 'application/javascript' });
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(blob);
-      } catch (e) { console.warn('Sin worker:', e); }
-      libCache.pdfjs = window.pdfjsLib;
-      return libCache.pdfjs;
-    }
-
-    async function loadPdfDoc(bytes) {
-      const pdfjs = await ensurePdfJs();
-      try { return await pdfjs.getDocument({ data: bytes.slice(0) }).promise; }
-      catch { return pdfjs.getDocument({ data: bytes.slice(0), disableWorker: true }).promise; }
-    }
-
-    async function ensurePdfLib() {
-      if (libCache.pdfLib) return libCache.pdfLib;
-      if (!window.PDFLib) {
-        await loadScriptWithFallback([
-          'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',
-          'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js'
-        ]);
-      }
-      libCache.pdfLib = window.PDFLib;
-      return libCache.pdfLib;
-    }
-
-    function blobToDataUrl(blob) {
-      return new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result); r.onerror = () => reject(r.error);
-        r.readAsDataURL(blob);
-      });
-    }
-    function dataUrlToUint8Array(u) {
-      const bin = atob(u.split(',')[1]);
-      const b = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
-      return b;
-    }
-    function uint8ArrayToDataUrl(bytes, mime = 'application/pdf') { return blobToDataUrl(new Blob([bytes], { type: mime })); }
-
-    async function parsePdfIntoNoteData(dataUrl) {
-      const pdf = await loadPdfDoc(dataUrlToUint8Array(dataUrl));
-      try {
-        const att = await pdf.getAttachments();
-        if (att && att['trazo-editable.json']) {
-          const meta = JSON.parse(new TextDecoder().decode(att['trazo-editable.json'].content));
-          let clean = null;
-          if (att['trazo-original.pdf']) clean = await uint8ArrayToDataUrl(att['trazo-original.pdf'].content);
-          await pdf.destroy();
-          return {
-            pages: Array.isArray(meta.pages) ? meta.pages : [createBlankPage()],
-            pdfDataUrl: clean,
-            paperTemplate: meta.paperTemplate || 'plain'
-          };
-        }
-      } catch (e) { console.warn('Sin capas editables:', e); }
-      const pages = [];
-      for (let p = 1; p <= pdf.numPages; p++) {
-        const vp = (await pdf.getPage(p)).getViewport({ scale: 1 });
-        pages.push({ orientation: vp.width > vp.height ? 'landscape' : 'portrait', pdfWidth: vp.width, pdfHeight: vp.height, strokes: [] });
-      }
-      await pdf.destroy();
-      return { pages, pdfDataUrl: dataUrl, paperTemplate: 'plain' };
-    }
-
-    async function handlePdfUpload(file) {
-      if (!file) return;
-      try {
-        showToast('Cargando PDF...');
-        const parsed = await parsePdfIntoNoteData(await blobToDataUrl(file));
-        const created = await createNewNote(file.name.replace(/\.pdf$/i, '') || 'Documento PDF', parsed.pages, parsed.pdfDataUrl, parsed.paperTemplate);
-        await openNote(created.id);
-        showToast(`PDF cargado (${parsed.pages.length} pág.)`);
-      } catch (err) {
-        console.error(err);
-        showToast('Error al leer el PDF. Verificá que no tenga contraseña.');
-      }
-    }
-
-    /* ===== RENDER DE PÁGINAS ===== */
-    let renderId = 0, pageObserver = null;
-
-    function getPageLogicalSize(p) {
-      if (p.pdfWidth && p.pdfHeight) return { width: p.pdfWidth, height: p.pdfHeight };
-      return p.orientation === 'landscape' ? { width: A4_HEIGHT, height: A4_WIDTH } : { width: A4_WIDTH, height: A4_HEIGHT };
-    }
-
-    function drawPaperTemplate(ctx, width, height, template) {
-      ctx.fillStyle = '#FCFBF8';
-      ctx.fillRect(0, 0, width, height);
-      if (!template || template === 'plain') return;
-      const step = Math.max(18, width * 0.038);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(28, 27, 25, 0.11)';
-      ctx.fillStyle = 'rgba(28, 27, 25, 0.22)';
-      ctx.lineWidth = 1;
-      const line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
-      if (template === 'lined') { for (let y = step * 1.5; y < height - step * 0.5; y += step) line(0, y, width, y); }
-      else if (template === 'grid') {
-        for (let y = step; y < height; y += step) line(0, y, width, y);
-        for (let x = step; x < width; x += step) line(x, 0, x, height);
-      } else if (template === 'dots') {
-        for (let y = step; y < height; y += step)
-          for (let x = step; x < width; x += step) { ctx.beginPath(); ctx.arc(x, y, 1.3, 0, Math.PI * 2); ctx.fill(); }
-      }
-      ctx.restore();
-    }
-
-    async function openNote(noteId) {
-      const note = state.notes.find((n) => n.id === noteId);
-      if (!note) return;
-      if (state.pdfDoc) { try { await state.pdfDoc.destroy(); } catch {} state.pdfDoc = null; }
-      state.currentNoteId = note.id;
-      state.currentPageIndex = 0;
-      state.zoom = 1;
-      btnZoomReset.textContent = '100%';
-      noteTitleInput.value = note.title || '';
-      selectPaper.value = note.paperTemplate || 'plain';
-      updateSyncPill(note);
-      homeView.classList.add('hidden');
-      editorView.classList.remove('hidden');
-
-      if (!note.pdfDataUrl && note.hasPdf && currentUser) {
-        try {
-          showToast('Descargando PDF desde la nube...', 6000);
-          await downloadPdfChunks(currentUser.uid, note);
-        } catch (err) {
-          console.error(err);
-          showToast('No se pudo descargar el PDF de fondo');
-        }
-      }
-
-      if (note.pdfDataUrl) {
-        try { state.pdfDoc = await loadPdfDoc(dataUrlToUint8Array(note.pdfDataUrl)); }
-        catch (err) { console.error(err); showToast('No se pudo renderizar el fondo PDF'); }
-      }
-      await renderAllPages();
-    }
-
-    function freePage(view) {
-      if (view.renderTask) {
-        try { view.renderTask.cancel(); } catch {}
-        view.renderTask = null;
-      }
-      view.rendered = false;
-      [view.pdfCanvas, view.strokesCanvas, view.activeCanvas].forEach((c) => { c.width = 0; c.height = 0; });
-    }
-
-    async function renderPage(view, myId) {
-      const note = getCurrentNote();
-      if (!note || view.rendered) return;
-      view.rendered = true;
-      const { dpr, cssWidth: w, cssHeight: h } = view;
-      [view.pdfCanvas, view.strokesCanvas, view.activeCanvas].forEach((c) => {
-        c.width = Math.round(w * dpr);
-        c.height = Math.round(h * dpr);
-      });
-      const pCtx = view.pdfCanvas.getContext('2d');
-      pCtx.setTransform(1, 0, 0, 1, 0, 0);
-      pCtx.fillStyle = '#fff';
-      pCtx.fillRect(0, 0, view.pdfCanvas.width, view.pdfCanvas.height);
-
-      try {
-        if (state.pdfDoc && view.index < state.pdfDoc.numPages) {
-          const pg = await state.pdfDoc.getPage(view.index + 1);
-          if (myId !== renderId || !view.rendered) return;
-          const vp1 = pg.getViewport({ scale: 1 });
-          const viewport = pg.getViewport({ scale: view.pdfCanvas.width / vp1.width });
-          view.renderTask = pg.render({ canvasContext: pCtx, viewport });
-          await view.renderTask.promise;
-          view.renderTask = null;
-        } else {
-          pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          drawPaperTemplate(pCtx, w, h, note.paperTemplate || 'plain');
-        }
-      } catch (err) {
-        view.renderTask = null;
-        if (err && err.name !== 'RenderingCancelledException') console.warn('Render página:', err);
-      }
-      if (myId !== renderId || !view.rendered) return;
-      clearActiveCanvas(view);
-      redrawStrokesCanvas(view, note.pages[view.index]);
-    }
-
-    function createPageView(pageData, i, cssWidth, dpr) {
-      const size = getPageLogicalSize(pageData);
-      const cssHeight = Math.round(cssWidth * (size.height / size.width));
-      const stage = document.createElement('div');
-      stage.className = 'page-stage';
-      stage.dataset.pageIndex = i;
-      stage.style.width = cssWidth + 'px';
-      stage.style.height = cssHeight + 'px';
-      const mk = (cls) => {
-        const c = document.createElement('canvas');
-        c.className = cls;
-        c.style.width = cssWidth + 'px';
-        c.style.height = cssHeight + 'px';
-        c.width = 0; c.height = 0;
-        stage.appendChild(c);
-        return c;
-      };
-      const pdfCanvas = mk('pdf-canvas'), strokesCanvas = mk('strokes-canvas'), activeCanvas = mk('active-canvas');
-      pagesStack.appendChild(stage);
-      const view = {
-        index: i, stage, pdfCanvas, strokesCanvas, activeCanvas,
-        activeCtx: activeCanvas.getContext('2d', { desynchronized: true }) || activeCanvas.getContext('2d'),
-        cssWidth, cssHeight, dpr, rendered: false, renderTask: null
-      };
-      stage._view = view;
-      state.pageViews.push(view);
-      attachCanvasDrawingEvents(view);
-      return view;
-    }
-
-    function getCurrentLayoutMetrics() {
-      const baseWidth = Math.min(Math.max(260, scrollArea.clientWidth - 24), 860);
-      return {
-        cssWidth: Math.round(baseWidth * state.zoom),
-        dpr: Math.min(window.devicePixelRatio || 1, 2)
-      };
-    }
-
-    async function renderAllPages() {
-      const note = getCurrentNote();
-      if (!note) return;
-      const myId = ++renderId;
-      const ratio = scrollArea.scrollHeight > 0 ? scrollArea.scrollTop / scrollArea.scrollHeight : 0;
-      if (pageObserver) pageObserver.disconnect();
-      state.pageViews.forEach(freePage);
-      pagesStack.innerHTML = '';
-      state.pageViews = [];
-
-      const { cssWidth, dpr } = getCurrentLayoutMetrics();
-      note.pages.forEach((pageData, i) => createPageView(pageData, i, cssWidth, dpr));
-
-      scrollArea.scrollTop = ratio * scrollArea.scrollHeight;
-      pageObserver = new IntersectionObserver((entries) => {
-        entries.forEach((en) => {
-          const v = en.target._view;
-          if (en.isIntersecting) renderPage(v, myId);
-          else if (v.rendered) freePage(v);
-        });
-      }, { root: scrollArea, rootMargin: '120% 0px' });
-      state.pageViews.forEach((v) => pageObserver.observe(v.stage));
-      updatePageIndicator();
-    }
-
-    function updatePageIndicator() {
-      const note = getCurrentNote();
-      if (!note) return;
-      pageIndicator.textContent = `Pág. ${state.currentPageIndex + 1} / ${note.pages.length}`;
-    }
-
-    scrollArea.addEventListener('scroll', () => {
-      const mid = scrollArea.scrollTop + scrollArea.clientHeight * 0.35;
-      for (const v of state.pageViews) {
-        if (v.stage.offsetTop <= mid && v.stage.offsetTop + v.stage.offsetHeight >= mid) {
-          if (state.currentPageIndex !== v.index) {
-            state.currentPageIndex = v.index;
-            updatePageIndicator();
-          }
-          break;
-        }
-      }
-    }, { passive: true });
-
-    /* ===== DESPLAZAMIENTO CON 2 DEDOS EN MODO "SOLO LÁPIZ" ===== */
-    let twoFingerMid = null;
-    scrollArea.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 2) {
-        twoFingerMid = {
-          x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
-          y: (e.touches[0].clientY + e.touches[1].clientY) / 2
-        };
-      }
-    }, { passive: true });
-
-    scrollArea.addEventListener('touchmove', (e) => {
-      if (e.touches.length === 2 && twoFingerMid && state.palmOnly) {
-        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-        scrollArea.scrollLeft -= (midX - twoFingerMid.x);
-        scrollArea.scrollTop -= (midY - twoFingerMid.y);
-        twoFingerMid = { x: midX, y: midY };
-      }
-    }, { passive: true });
-
-    scrollArea.addEventListener('touchend', (e) => {
-      if (e.touches.length < 2) twoFingerMid = null;
-    });
-
-    /* ===== MOTOR DE DIBUJO (EMBELLECEDOR DE LETRA) ===== */
-    const isHL = (t) => t === 'highlighter-free' || t === 'highlighter-straight';
-
-    function applySoftPressure(p) {
-      if (!p || p <= 0) return 0.55;
-      return Math.pow(Math.min(1, Math.max(0.05, p)), 0.45);
-    }
-
-    function getPenWidth(tool, width, pressure, scale = 1) {
-      scale = scale || 1;
-      const p = Math.min(1, Math.max(0.08, pressure || 0.55));
-      if (tool === 'pen-uniform') {
-        return Math.max(1.0, width * 0.0028 * scale * (0.72 + p * 0.34));
-      }
-      return Math.max(0.85, width * 0.0044 * scale * (0.36 + p * 0.96));
-    }
-
-    function smoothPath(ctx, pts, w, h) {
-      ctx.moveTo(pts[0].x * w, pts[0].y * h);
-      for (let i = 1; i < pts.length - 1; i++) {
-        ctx.quadraticCurveTo(
-          pts[i].x * w,
-          pts[i].y * h,
-          ((pts[i].x + pts[i + 1].x) * 0.5) * w,
-          ((pts[i].y + pts[i + 1].y) * 0.5) * h
-        );
-      }
-      const l = pts[pts.length - 1];
-      ctx.lineTo(l.x * w, l.y * h);
-    }
-
-    function beautifyStroke(stroke) {
-      const pts = stroke.points;
-      if (!pts || pts.length < 3 || isHL(stroke.tool)) return;
-
-      let cur = pts.map((p) => ({ x: p.x, y: p.y, pressure: p.pressure || 0.55 }));
-      for (let pass = 0; pass < 2; pass++) {
-        const next = [cur[0]];
-        for (let i = 1; i < cur.length - 1; i++) {
-          const prev = cur[i - 1], p = cur[i], nxt = cur[i + 1];
-          const v1x = p.x - prev.x, v1y = p.y - prev.y;
-          const v2x = nxt.x - p.x, v2y = nxt.y - p.y;
-          const d1 = Math.hypot(v1x, v1y), d2 = Math.hypot(v2x, v2y);
-
-          let weight = 0.5;
-          if (d1 > 1e-6 && d2 > 1e-6) {
-            const cos = (v1x * v2x + v1y * v2y) / (d1 * d2);
-            if (cos < 0.25) weight = 0.12;
-            else if (cos < 0.65) weight = 0.3;
-          }
-
-          const avgX = (prev.x + nxt.x) * 0.5;
-          const avgY = (prev.y + nxt.y) * 0.5;
-          const avgP = (prev.pressure + nxt.pressure) * 0.5;
-          next.push({
-            x: p.x * (1 - weight) + avgX * weight,
-            y: p.y * (1 - weight) + avgY * weight,
-            pressure: p.pressure * 0.6 + avgP * 0.4
-          });
-        }
-        next.push(cur[cur.length - 1]);
-        cur = next;
-      }
-
-      const n = cur.length;
-      if (n >= 4) {
-        cur[0].pressure = Math.max(0.18, cur[0].pressure * 0.58);
-        cur[1].pressure = Math.max(0.26, cur[1].pressure * 0.82);
-        cur[n - 2].pressure = Math.max(0.24, cur[n - 2].pressure * 0.78);
-        cur[n - 1].pressure = Math.max(0.14, cur[n - 1].pressure * 0.45);
-      }
-
-      stroke.points = cur;
-    }
-
-    function drawVariableWidthCurve(ctx, pts, w, h, tool, ws) {
-      for (let i = 1; i < pts.length; i++) {
-        const prev = pts[i - 1], curr = pts[i], next = pts[i + 1];
-        const sx = i === 1 ? prev.x * w : ((pts[i - 2].x + prev.x) * 0.5) * w;
-        const sy = i === 1 ? prev.y * h : ((pts[i - 2].y + prev.y) * 0.5) * h;
-        const cx = prev.x * w, cy = prev.y * h;
-        const ex = next ? ((curr.x + next.x) * 0.5) * w : curr.x * w;
-        const ey = next ? ((curr.y + next.y) * 0.5) * h : curr.y * h;
-
-        const w0 = getPenWidth(tool, w, prev.pressure, ws);
-        const w1 = getPenWidth(tool, w, curr.pressure, ws);
-        const segLen = Math.hypot(ex - sx, ey - sy);
-        const steps = Math.max(1, Math.min(8, Math.ceil(segLen / 3.5)));
-
-        let lx = sx, ly = sy;
-        for (let s = 1; s <= steps; s++) {
-          const t = s / steps;
-          const mt = 1 - t;
-          const px = mt * mt * sx + 2 * mt * t * cx + t * t * ex;
-          const py = mt * mt * sy + 2 * mt * t * cy + t * t * ey;
-          ctx.lineWidth = w0 + (w1 - w0) * t;
-          ctx.beginPath();
-          ctx.moveTo(lx, ly);
-          ctx.lineTo(px, py);
-          ctx.stroke();
-          lx = px; ly = py;
-        }
-      }
-    }
-
-    function drawSingleStroke(ctx, stroke, width, height) {
-      const pts = stroke.points || [];
-      if (!pts.length) return;
-      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      const ws = stroke.widthScale || 1;
-
-      if (isHL(stroke.tool)) {
-        ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.36; ctx.strokeStyle = stroke.color;
-        ctx.lineWidth = Math.max(12, width * 0.024 * Math.max(0.65, ws));
-        ctx.beginPath();
-        if (stroke.tool === 'highlighter-straight' && pts.length >= 2) {
-          const p0 = pts[0], p1 = pts[pts.length - 1];
-          const y0 = p0.y * height, y1 = p1.y * height;
-          const ay = Math.abs(y1 - y0) < Math.max(12, height * 0.015) && Math.abs(p1.x * width - p0.x * width) > 15 ? y0 : y1;
-          ctx.moveTo(p0.x * width, y0); ctx.lineTo(p1.x * width, ay);
-        } else if (pts.length === 1) {
-          ctx.moveTo(pts[0].x * width, pts[0].y * height); ctx.lineTo(pts[0].x * width + 0.1, pts[0].y * height + 0.1);
-        } else smoothPath(ctx, pts, width, height);
-        ctx.stroke(); ctx.restore(); return;
-      }
-
-      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = stroke.color;
-      if (pts.length === 1) {
-        ctx.lineWidth = getPenWidth(stroke.tool, width, pts[0].pressure, ws);
-        ctx.beginPath(); ctx.moveTo(pts[0].x * width, pts[0].y * height); ctx.lineTo(pts[0].x * width + 0.1, pts[0].y * height + 0.1); ctx.stroke();
-      } else if (stroke.tool === 'pen-uniform' && !state.stabilizer) {
-        ctx.lineWidth = getPenWidth('pen-uniform', width, 0.55, ws);
-        ctx.beginPath(); smoothPath(ctx, pts, width, height); ctx.stroke();
+      let local = state.notes.find((n) => n.id === r.id);
+      if (local && (local.dirty || stamp <= (local.remoteStamp || 0))) continue;
+      let raw = r.pagesJson || '';
+      if (!raw && r.pageChunkCount > 0) { try { raw = await downloadChunks(uid, r.id, 'pageChunks', r.pageChunkCount); } catch (e) { console.warn(e); continue; } }
+      let pages = [blankPage()];
+      try { if (raw) pages = JSON.parse(raw); } catch {}
+      local = state.notes.find((n) => n.id === r.id);
+      if (local && local.dirty) continue; // cambió mientras descargábamos
+      if (!local) {
+        local = { id: r.id, title: r.title || 'Nota A4', updatedAt: r.updatedAt, pdfDataUrl: null, hasPdf: !!r.hasPdf, pdfChunkCount: r.pdfChunkCount || 0, pdfSynced: !!r.hasPdf,
+          cloudSynced: true, paperTemplate: r.paperTemplate || 'plain', dirty: false, rev: 0, remoteStamp: stamp, hadPageChunks: r.pageChunkCount > 0, pages };
+        state.notes.push(local);
       } else {
-        drawVariableWidthCurve(ctx, pts, width, height, stroke.tool, ws);
-      }
-      ctx.restore();
-    }
-
-    function drawIncrementalSegment(view, stroke) {
-      const pts = stroke.points, len = pts.length;
-      if (len < 2) return;
-      const ctx = view.activeCtx, w = view.cssWidth, h = view.cssHeight;
-      ctx.save(); ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = stroke.color;
-      const c = pts[len - 1], p = pts[len - 2];
-      ctx.lineWidth = getPenWidth(stroke.tool, w, (c.pressure + p.pressure) * 0.5, stroke.widthScale);
-      ctx.beginPath();
-      if (len === 2) { ctx.moveTo(p.x * w, p.y * h); ctx.lineTo(c.x * w, c.y * h); }
-      else {
-        const o = pts[len - 3];
-        ctx.moveTo(((o.x + p.x) * 0.5) * w, ((o.y + p.y) * 0.5) * h);
-        ctx.quadraticCurveTo(p.x * w, p.y * h, ((p.x + c.x) * 0.5) * w, ((p.y + c.y) * 0.5) * h);
-      }
-      ctx.stroke(); ctx.restore();
-    }
-
-    function redrawStrokesCanvas(view, pageData) {
-      if (!view.rendered) return;
-      const ctx = view.strokesCanvas.getContext('2d');
-      ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-      ctx.clearRect(0, 0, view.cssWidth, view.cssHeight);
-      (pageData.strokes || []).forEach((s) => drawSingleStroke(ctx, s, view.cssWidth, view.cssHeight));
-    }
-
-    function clearActiveCanvas(view) {
-      view.activeCtx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-      view.activeCtx.clearRect(0, 0, view.cssWidth, view.cssHeight);
-    }
-
-    function distToSegment(px, py, x1, y1, x2, y2) {
-      const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
-      if (l2 === 0) return Math.hypot(px - x1, py - y1);
-      const t = Math.max(0, Math.min(1, ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2));
-      return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
-    }
-
-    function eraseAtPoint(view, n) {
-      const note = getCurrentNote();
-      if (!note) return;
-      const pageData = note.pages[view.index], th = 0.022, before = pageData.strokes.length;
-      pageData.strokes = pageData.strokes.filter((s) => {
-        const pts = s.points || [];
-        if (!pts.length) return false;
-        if (pts.length === 1) return Math.hypot(pts[0].x - n.x, pts[0].y - n.y) >= th;
-        if (s.tool === 'highlighter-straight') {
-          const a = pts[0], b = pts[pts.length - 1];
-          return distToSegment(n.x, n.y, a.x, a.y, b.x, b.y) >= th;
-        }
-        for (let i = 1; i < pts.length; i++) if (distToSegment(n.x, n.y, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y) < th) return false;
-        return true;
-      });
-      if (pageData.strokes.length !== before) { redrawStrokesCanvas(view, pageData); markNoteDirty(note); }
-    }
-
-    function attachCanvasDrawingEvents(view) {
-      let isDrawing = false, currentStroke = null, rect = null, lastTime = 0, smoothP = 0.55;
-      const norm = (e, r) => ({
-        x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
-        y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)),
-        pressure: e.pointerType === 'pen' ? (e.pressure > 0 ? e.pressure : 0.5) : 0.5
-      });
-      const cv = view.activeCanvas;
-
-      cv.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'touch' || !view.rendered) return;
-        e.preventDefault();
-        state.currentPageIndex = view.index; updatePageIndicator();
-        cv.setPointerCapture(e.pointerId);
-        rect = cv.getBoundingClientRect();
-        const pt = norm(e, rect);
-        isDrawing = true;
-        lastTime = e.timeStamp || performance.now();
-        smoothP = applySoftPressure(pt.pressure);
-        pt.pressure = smoothP;
-        if (state.tool === 'eraser') { eraseAtPoint(view, pt); return; }
-        currentStroke = { tool: state.tool, color: state.color, widthScale: state.widthScale, points: [pt] };
-        clearActiveCanvas(view);
-      });
-
-      cv.addEventListener('pointermove', (e) => {
-        if (!isDrawing || e.pointerType === 'touch') return;
-        e.preventDefault();
-        const r = rect || cv.getBoundingClientRect();
-        if (state.tool === 'eraser') { eraseAtPoint(view, norm(e, r)); return; }
-        if (!currentStroke) return;
-        const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-        const hl = isHL(state.tool); let added = false;
-
-        for (const ev of events) {
-          const raw = norm(ev, r), pts = currentStroke.points, last = pts[pts.length - 1];
-          const dist = Math.hypot(raw.x - last.x, raw.y - last.y);
-          if (dist < 0.0011) continue;
-
-          const now = ev.timeStamp || performance.now();
-          const dt = Math.max(4, now - lastTime);
-          lastTime = now;
-
-          const alpha = (!hl && state.stabilizer) ? 0.62 : 1;
-          const x = last.x + (raw.x - last.x) * alpha;
-          const y = last.y + (raw.y - last.y) * alpha;
-
-          const vel = Math.min(1, (dist / dt) * 280);
-          const velFactor = 1 - vel * 0.42;
-          const targetP = applySoftPressure(raw.pressure) * (state.stabilizer ? velFactor : 1);
-          smoothP = smoothP * 0.65 + targetP * 0.35;
-
-          pts.push({ x, y, pressure: smoothP });
-          added = true;
-          if (!hl) drawIncrementalSegment(view, currentStroke);
-        }
-
-        if (hl && added) {
-          clearActiveCanvas(view);
-          view.activeCtx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-          drawSingleStroke(view.activeCtx, currentStroke, view.cssWidth, view.cssHeight);
-        }
-      });
-
-      function finish(e) {
-        if (!isDrawing) return;
-        isDrawing = false; rect = null;
-        if (cv.hasPointerCapture(e.pointerId)) cv.releasePointerCapture(e.pointerId);
-        if (state.tool !== 'eraser' && currentStroke && currentStroke.points.length > 0) {
-          if (state.stabilizer) beautifyStroke(currentStroke);
-          const note = getCurrentNote();
-          if (note) {
-            const pd = note.pages[view.index];
-            pd.strokes.push(currentStroke);
-            const rs = redoStacks[note.id]; if (rs) rs[view.index] = [];
-            redrawStrokesCanvas(view, pd); markNoteDirty(note);
-          }
-        }
-        currentStroke = null; clearActiveCanvas(view);
-      }
-
-      cv.addEventListener('pointerup', finish);
-      cv.addEventListener('pointercancel', finish);
-    }
-
-    /* ===== EXPORTAR PDF ===== */
-    async function buildAnnotatedPdfBlob() {
-      const note = getCurrentNote();
-      if (!note) throw new Error('No hay nota activa');
-      flushSaves();
-      const { PDFDocument, BlendMode } = await ensurePdfLib();
-      const out = await PDFDocument.create();
-      let src = null, srcBytes = null;
-      if (note.pdfDataUrl) { srcBytes = dataUrlToUint8Array(note.pdfDataUrl); src = await PDFDocument.load(srcBytes); }
-      const S = 2;
-      const newCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w * S); c.height = Math.round(h * S); return c; };
-      const embed = async (c) => out.embedPng(dataUrlToUint8Array(c.toDataURL('image/png')));
-
-      for (let i = 0; i < note.pages.length; i++) {
-        const pd = note.pages[i];
-        let page; const hasSrc = src && i < src.getPageCount();
-        if (hasSrc) { const [cp] = await out.copyPages(src, [i]); page = out.addPage(cp); }
-        else { const s = getPageLogicalSize(pd); page = out.addPage([s.width, s.height]); }
-        const { width, height } = page.getSize();
-        const strokes = pd.strokes || [];
-
-        if (!hasSrc) {
-          const base = newCanvas(width, height);
-          drawPaperTemplate(base.getContext('2d'), base.width, base.height, note.paperTemplate || 'plain');
-          page.drawImage(await embed(base), { x: 0, y: 0, width, height });
-        }
-        const hls = strokes.filter((s) => isHL(s.tool));
-        if (hls.length) {
-          const c = newCanvas(width, height), ctx = c.getContext('2d');
-          hls.forEach((s) => drawSingleStroke(ctx, s, c.width, c.height));
-          page.drawImage(await embed(c), { x: 0, y: 0, width, height, blendMode: BlendMode.Multiply });
-        }
-        const pens = strokes.filter((s) => !isHL(s.tool));
-        if (pens.length) {
-          const c = newCanvas(width, height), ctx = c.getContext('2d');
-          pens.forEach((s) => drawSingleStroke(ctx, s, c.width, c.height));
-          page.drawImage(await embed(c), { x: 0, y: 0, width, height });
+        Object.assign(local, { title: r.title || local.title, updatedAt: r.updatedAt, paperTemplate: r.paperTemplate || 'plain', pages, hasPdf: !!r.hasPdf,
+          pdfChunkCount: r.pdfChunkCount || local.pdfChunkCount || 0, cloudSynced: true, remoteStamp: stamp, hadPageChunks: r.pageChunkCount > 0 });
+        if (state.currentNoteId === local.id) {
+          el.title.value = local.title; el.paper.value = local.paperTemplate;
+          if (state.views.length !== pages.length) renderAllPages();
+          else state.views.forEach((v) => { if (v.rendered) redrawStrokes(v, pages[v.index]); });
         }
       }
-      await out.attach(new TextEncoder().encode(JSON.stringify({ version: 2, paperTemplate: note.paperTemplate || 'plain', pages: note.pages })), 'trazo-editable.json', { mimeType: 'application/json' });
-      if (srcBytes) await out.attach(srcBytes, 'trazo-original.pdf', { mimeType: 'application/pdf' });
-      return new Blob([await out.save()], { type: 'application/pdf' });
+      await saveNoteToDb(local); changed = true;
     }
+    if (changed) { state.notes.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)); renderGrid(); }
+  }, (err) => console.error('Error escuchando Firestore:', err));
+}
+async function syncAllPending() {
+  if (!currentUser) return;
+  setBusy('btn-sync-all', true);
+  try {
+    let n = 0;
+    for (const note of state.notes) if (note.dirty || !note.cloudSynced) { await syncNoteToCloud(note, true); n++; }
+    toast(n ? `${n} nota(s) sincronizada(s)` : 'Todo está al día');
+  } finally { setBusy('btn-sync-all', false); }
+}
+getRedirectResult(auth).catch((e) => console.warn(e));
 
-    async function downloadAnnotatedPdf() {
-      const note = getCurrentNote(); if (!note) return;
-      setBusy(['btn-export-pdf'], true);
-      try {
-        showToast('Generando PDF...', 8000);
-        const url = URL.createObjectURL(await buildAnnotatedPdfBlob());
-        const a = document.createElement('a'); a.href = url;
-        a.download = `${(note.title || 'nota-trazo').replace(/[^a-zA-Z0-9_-]+/g, '-')}.pdf`;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 3000);
-        showToast('PDF descargado');
-      } catch (err) { console.error(err); showToast('Error al generar el PDF'); }
-      finally { setBusy(['btn-export-pdf'], false); }
+/* ===== Grilla de notas ===== */
+function renderGrid() {
+  el.grid.innerHTML = '';
+  const q = state.filter.trim().toLowerCase();
+  const list = state.notes.filter((n) => !q || (n.title || '').toLowerCase().includes(q));
+  if (!list.length) {
+    el.empty.classList.remove('hidden');
+    if (state.notes.length && q) { el.emptyTitle.textContent = 'Sin resultados'; el.emptyDesc.textContent = `No se encontraron notas con "${state.filter.trim()}".`; }
+    else { el.emptyTitle.textContent = 'Todavía no tenés notas'; el.emptyDesc.innerHTML = 'Creá una hoja A4, subí un PDF o tocá <strong>Conectar Google</strong> para sincronizar tus notas entre dispositivos.'; }
+    return;
+  }
+  el.empty.classList.add('hidden');
+  for (const note of list) {
+    const card = document.createElement('article'); card.className = 'note-card';
+    card.addEventListener('click', () => openNote(note.id));
+    const top = document.createElement('div'), badges = document.createElement('div'); badges.className = 'badges';
+    const add = (t, c) => { const s = document.createElement('span'); s.className = 'badge ' + (c || ''); s.textContent = t; badges.appendChild(s); };
+    add(note.pdfDataUrl || note.hasPdf ? 'PDF' : 'Hoja A4');
+    if (note.dirty) add('Sin sincronizar', 'badge-dirty'); else if (note.cloudSynced) add('Nube', 'badge-cloud');
+    const h3 = document.createElement('h3'); h3.className = 'note-title'; h3.textContent = note.title || 'Nota sin título';
+    const meta = document.createElement('p'); meta.className = 'note-meta';
+    meta.textContent = `${(note.pages || []).length} pág. · ${new Date(note.updatedAt || Date.now()).toLocaleDateString('es-AR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+    top.append(badges, h3, meta);
+    const foot = document.createElement('div'); foot.className = 'card-foot';
+    const open = document.createElement('button'); open.type = 'button'; open.className = 'btn'; open.textContent = 'Abrir';
+    open.addEventListener('click', (e) => { e.stopPropagation(); openNote(note.id); });
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-bad'; del.textContent = 'Borrar';
+    del.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!confirm(currentUser ? `¿Borrar "${note.title}" de este dispositivo y de la nube?` : `¿Borrar "${note.title}" de este dispositivo?`)) return;
+      state.notes = state.notes.filter((x) => x.id !== note.id);
+      clearTimeout(saveTimers[note.id]); delete saveTimers[note.id]; clearTimeout(cloudTimers[note.id]); delete cloudTimers[note.id]; delete hist[note.id];
+      await deleteNoteFromDb(note.id);
+      if (currentUser) { try { await deleteNoteFromCloud(note.id); } catch (err) { console.warn(err); setPendingDel([...getPendingDel(), note.id]); toast('Borrado local. Se borrará de la nube cuando haya conexión.', 5000); } }
+      renderGrid(); toast('Nota borrada');
+    });
+    foot.append(open, del); card.append(top, foot); el.grid.appendChild(card);
+  }
+}
+
+/* ===== Librerías PDF ===== */
+function loadScript(urls) {
+  return new Promise((res, rej) => {
+    let i = 0;
+    const next = () => { if (i >= urls.length) return rej(new Error('No se pudo cargar librería')); const s = document.createElement('script'); s.src = urls[i++]; s.async = true; s.onload = () => res(); s.onerror = next; document.head.appendChild(s); };
+    next();
+  });
+}
+async function ensurePdfJs() {
+  if (libs.pdfjs) return libs.pdfjs;
+  if (!window.pdfjsLib) await loadScript([`https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/build/pdf.min.js`, `https://unpkg.com/pdfjs-dist@${PDFJS_VER}/build/pdf.min.js`]);
+  try {
+    const blob = new Blob([`importScripts("https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/build/pdf.worker.min.js");`], { type: 'application/javascript' });
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(blob);
+  } catch (e) { console.warn('Sin worker:', e); }
+  return (libs.pdfjs = window.pdfjsLib);
+}
+async function loadPdfDoc(bytes) {
+  const pdfjs = await ensurePdfJs();
+  try { return await pdfjs.getDocument({ data: bytes.slice(0) }).promise; }
+  catch { return pdfjs.getDocument({ data: bytes.slice(0), disableWorker: true }).promise; }
+}
+async function ensurePdfLib() {
+  if (libs.pdfLib) return libs.pdfLib;
+  if (!window.PDFLib) await loadScript(['https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', 'https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js']);
+  return (libs.pdfLib = window.PDFLib);
+}
+const blobToDataUrl = (b) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+function dataUrlToBytes(u) { const bin = atob(u.split(',')[1]), b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b; }
+const bytesToDataUrl = (bytes, mime = 'application/pdf') => blobToDataUrl(new Blob([bytes], { type: mime }));
+
+async function parsePdf(dataUrl) {
+  const pdf = await loadPdfDoc(dataUrlToBytes(dataUrl));
+  try {
+    const att = await pdf.getAttachments();
+    if (att && att['trazo-editable.json']) {
+      const meta = JSON.parse(new TextDecoder().decode(att['trazo-editable.json'].content));
+      const clean = att['trazo-original.pdf'] ? await bytesToDataUrl(att['trazo-original.pdf'].content) : null;
+      await pdf.destroy();
+      return { pages: Array.isArray(meta.pages) ? meta.pages : [blankPage()], pdfDataUrl: clean, paperTemplate: meta.paperTemplate || 'plain' };
     }
+  } catch (e) { console.warn('Sin capas editables:', e); }
+  const pages = [];
+  for (let p = 1; p <= pdf.numPages; p++) { const vp = (await pdf.getPage(p)).getViewport({ scale: 1 }); pages.push({ orientation: vp.width > vp.height ? 'landscape' : 'portrait', pdfWidth: vp.width, pdfHeight: vp.height, strokes: [] }); }
+  await pdf.destroy();
+  return { pages, pdfDataUrl: dataUrl, paperTemplate: 'plain' };
+}
+async function handlePdfUpload(file) {
+  if (!file) return;
+  try {
+    toast('Cargando PDF...');
+    const p = await parsePdf(await blobToDataUrl(file));
+    const n = await createNewNote(file.name.replace(/\.pdf$/i, '') || 'Documento PDF', p.pages, p.pdfDataUrl, p.paperTemplate);
+    await openNote(n.id); toast(`PDF cargado (${p.pages.length} pág.)`);
+  } catch (err) { console.error(err); toast('Error al leer el PDF. Verificá que no tenga contraseña.'); }
+}
 
-    /* ===== EVENTOS UI ===== */
-    $('btn-new-blank').addEventListener('click', async () => { openNote((await createNewNote('Nota A4', [createBlankPage()])).id); });
-    $('btn-upload-pdf').addEventListener('click', () => { pdfFileInput.value = ''; pdfFileInput.click(); });
-    pdfFileInput.addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f) handlePdfUpload(f); });
-    btnAuthLogin.addEventListener('click', loginWithGoogle);
-    btnAuthLogout.addEventListener('click', async () => {
-      flushSaves();
-      await signOut(auth);
-      showToast('Sesión cerrada');
-    });
-    btnSyncAll.addEventListener('click', syncAllPending);
-    $('search-input').addEventListener('input', (e) => { state.filter = e.target.value; renderNotesGrid(); });
+/* ===== Render de páginas ===== */
+let renderId = 0, observer = null;
+const pageSize = (p) => (p.pdfWidth && p.pdfHeight) ? { width: p.pdfWidth, height: p.pdfHeight } : p.orientation === 'landscape' ? { width: A4_H, height: A4_W } : { width: A4_W, height: A4_H };
 
-    $('btn-back-home').addEventListener('click', async () => {
-      flushSaves(); ++renderId;
-      if (pageObserver) pageObserver.disconnect();
-      state.pageViews.forEach(freePage);
-      if (state.pdfDoc) { try { await state.pdfDoc.destroy(); } catch {} state.pdfDoc = null; }
-      state.currentNoteId = null; state.pageViews = []; pagesStack.innerHTML = '';
-      renderNotesGrid(); editorView.classList.add('hidden'); homeView.classList.remove('hidden');
-    });
+function drawPaper(ctx, w, h, tpl) {
+  ctx.fillStyle = '#FCFBF8'; ctx.fillRect(0, 0, w, h);
+  if (!tpl || tpl === 'plain') return;
+  const step = Math.max(18, w * .038);
+  ctx.save(); ctx.strokeStyle = 'rgba(28,27,25,.11)'; ctx.fillStyle = 'rgba(28,27,25,.22)'; ctx.lineWidth = 1;
+  const line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+  if (tpl === 'lined') for (let y = step * 1.5; y < h - step * .5; y += step) line(0, y, w, y);
+  else if (tpl === 'grid') { for (let y = step; y < h; y += step) line(0, y, w, y); for (let x = step; x < w; x += step) line(x, 0, x, h); }
+  else if (tpl === 'dots') for (let y = step; y < h; y += step) for (let x = step; x < w; x += step) { ctx.beginPath(); ctx.arc(x, y, 1.3, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
+}
 
-    noteTitleInput.addEventListener('input', () => {
-      const n = getCurrentNote();
-      if (n) { n.title = noteTitleInput.value; markNoteDirty(n); }
-    });
-    selectWidth.addEventListener('change', () => { state.widthScale = parseFloat(selectWidth.value) || 0.55; });
-    selectPaper.addEventListener('change', async () => {
-      const n = getCurrentNote(); if (!n) return;
-      n.paperTemplate = selectPaper.value; markNoteDirty(n); await renderAllPages();
-    });
+async function openNote(noteId) {
+  const note = state.notes.find((n) => n.id === noteId); if (!note) return;
+  if (state.pdfDoc) { try { await state.pdfDoc.destroy(); } catch {} state.pdfDoc = null; }
+  Object.assign(state, { currentNoteId: note.id, page: 0, zoom: 1 });
+  el.zoomReset.textContent = '100%'; el.title.value = note.title || ''; el.paper.value = note.paperTemplate || 'plain';
+  updatePill(note); el.home.classList.add('hidden'); el.editor.classList.remove('hidden');
+  if (!note.pdfDataUrl && note.hasPdf && currentUser) {
+    try { toast('Descargando PDF desde la nube...', 6000); await downloadPdfChunks(currentUser.uid, note); }
+    catch (err) { console.error(err); toast('No se pudo descargar el PDF de fondo'); }
+  }
+  if (note.pdfDataUrl) { try { state.pdfDoc = await loadPdfDoc(dataUrlToBytes(note.pdfDataUrl)); } catch (err) { console.error(err); toast('No se pudo renderizar el fondo PDF'); } }
+  await renderAllPages();
+}
+function freePage(v) {
+  if (v.renderTask) { try { v.renderTask.cancel(); } catch {} v.renderTask = null; }
+  v.rendered = false;
+  [v.pdfC, v.strokesC, v.activeC].forEach((c) => { c.width = 0; c.height = 0; });
+}
+async function renderPage(v, myId) {
+  const note = getNote(); if (!note || v.rendered) return;
+  v.rendered = true;
+  const { dpr, w, h } = v;
+  [v.pdfC, v.strokesC, v.activeC].forEach((c) => { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); });
+  const p = v.pdfC.getContext('2d'); p.setTransform(1, 0, 0, 1, 0, 0); p.fillStyle = '#fff'; p.fillRect(0, 0, v.pdfC.width, v.pdfC.height);
+  try {
+    if (state.pdfDoc && v.index < state.pdfDoc.numPages) {
+      const pg = await state.pdfDoc.getPage(v.index + 1);
+      if (myId !== renderId || !v.rendered) return;
+      const vp1 = pg.getViewport({ scale: 1 }), viewport = pg.getViewport({ scale: v.pdfC.width / vp1.width });
+      v.renderTask = pg.render({ canvasContext: p, viewport }); await v.renderTask.promise; v.renderTask = null;
+    } else { p.setTransform(dpr, 0, 0, dpr, 0, 0); drawPaper(p, w, h, note.paperTemplate || 'plain'); }
+  } catch (err) { v.renderTask = null; if (err && err.name !== 'RenderingCancelledException') console.warn('Render página:', err); }
+  if (myId !== renderId || !v.rendered) return;
+  clearActive(v); redrawStrokes(v, note.pages[v.index]);
+}
+function createPageView(pd, i, w, dpr) {
+  const size = pageSize(pd), h = Math.round(w * (size.height / size.width));
+  const stage = document.createElement('div'); stage.className = 'stage'; stage.style.width = w + 'px'; stage.style.height = h + 'px';
+  const mk = (cls) => { const c = document.createElement('canvas'); c.className = cls; c.style.width = w + 'px'; c.style.height = h + 'px'; c.width = 0; c.height = 0; stage.appendChild(c); return c; };
+  const pdfC = mk('pdf-c'), strokesC = mk('strokes-c'), activeC = mk('active-c');
+  el.pages.appendChild(stage);
+  const v = { index: i, stage, pdfC, strokesC, activeC, activeCtx: activeC.getContext('2d', { desynchronized: true }) || activeC.getContext('2d'), w, h, dpr, rendered: false, renderTask: null };
+  stage._view = v; state.views.push(v); attachDrawing(v); return v;
+}
+const layout = () => ({ w: Math.round(Math.min(Math.max(260, el.scroll.clientWidth - 24), 860) * state.zoom), dpr: Math.min(window.devicePixelRatio || 1, 2) });
 
-    $('btn-add-page').addEventListener('click', async () => {
-      const n = getCurrentNote(); if (!n) return;
-      const newPage = createBlankPage();
-      const newIndex = n.pages.length;
-      n.pages.push(newPage);
-      markNoteDirty(n);
+async function renderAllPages() {
+  const note = getNote(); if (!note) return;
+  const myId = ++renderId, ratio = el.scroll.scrollHeight > 0 ? el.scroll.scrollTop / el.scroll.scrollHeight : 0;
+  if (observer) observer.disconnect();
+  state.views.forEach(freePage); el.pages.innerHTML = ''; state.views = [];
+  const { w, dpr } = layout();
+  note.pages.forEach((pd, i) => createPageView(pd, i, w, dpr));
+  el.scroll.scrollTop = ratio * el.scroll.scrollHeight;
+  observer = new IntersectionObserver((entries) => entries.forEach((en) => { const v = en.target._view; if (en.isIntersecting) renderPage(v, myId); else if (v.rendered) freePage(v); }), { root: el.scroll, rootMargin: '120% 0px' });
+  state.views.forEach((v) => observer.observe(v.stage));
+  updatePageIndicator();
+}
+function updatePageIndicator() {
+  const n = getNote(); if (!n) return;
+  el.pageInput.value = state.page + 1; el.pageInput.max = n.pages.length; el.pageTotal.textContent = `/ ${n.pages.length}`;
+}
+el.scroll.addEventListener('scroll', () => {
+  const mid = el.scroll.scrollTop + el.scroll.clientHeight * .35;
+  for (const v of state.views) if (v.stage.offsetTop <= mid && v.stage.offsetTop + v.stage.offsetHeight >= mid) { if (state.page !== v.index) { state.page = v.index; updatePageIndicator(); } break; }
+}, { passive: true });
 
-      const { cssWidth, dpr } = getCurrentLayoutMetrics();
-      const view = createPageView(newPage, newIndex, cssWidth, dpr);
-      if (pageObserver) pageObserver.observe(view.stage);
-      await renderPage(view, renderId);
-      state.currentPageIndex = newIndex;
-      updatePageIndicator();
-      view.stage.scrollIntoView({ behavior: 'smooth' });
-    });
+/* Dos dedos en "solo lápiz": desplazar */
+let mid2 = null;
+el.scroll.addEventListener('touchstart', (e) => { if (e.touches.length === 2) mid2 = { x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 }; }, { passive: true });
+el.scroll.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 2 && mid2 && state.palmOnly) {
+    const x = (e.touches[0].clientX + e.touches[1].clientX) / 2, y = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    el.scroll.scrollLeft -= x - mid2.x; el.scroll.scrollTop -= y - mid2.y; mid2 = { x, y };
+  }
+}, { passive: true });
+el.scroll.addEventListener('touchend', (e) => { if (e.touches.length < 2) mid2 = null; });
 
-    $('btn-del-page').addEventListener('click', async () => {
-      const n = getCurrentNote(); if (!n) return;
-      if (n.pages.length < 2) { showToast('La nota necesita al menos una página'); return; }
-      const i = state.currentPageIndex;
-      if (state.pdfDoc && i < state.pdfDoc.numPages) {
-        showToast('No se pueden borrar páginas originales de un PDF'); return;
-      }
-      if (!confirm(`¿Borrar la página ${i + 1}? Esta acción no se puede deshacer.`)) return;
-      n.pages.splice(i, 1);
-      state.currentPageIndex = Math.max(0, i - 1);
-      delete redoStacks[n.id];
-      markNoteDirty(n);
-      await renderAllPages();
-    });
+/* Zoom: botones, Ctrl+rueda / trackpad, y pellizco en iPad/Safari (gesture events) */
+let zoomTimer = null, pendingZoom = 1;
+async function setZoom(z) {
+  state.zoom = Math.min(2.2, Math.max(.6, +z.toFixed(2)));
+  el.zoomReset.textContent = `${Math.round(state.zoom * 100)}%`; await renderAllPages();
+}
+el.scroll.addEventListener('wheel', (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault(); pendingZoom *= e.deltaY < 0 ? 1.06 : .94;
+  el.pages.style.transform = `scale(${pendingZoom})`;
+  clearTimeout(zoomTimer); zoomTimer = setTimeout(() => { const z = state.zoom * pendingZoom; pendingZoom = 1; el.pages.style.transform = ''; setZoom(z); }, 160);
+}, { passive: false });
+let gScale = 1;
+el.scroll.addEventListener('gesturestart', (e) => { e.preventDefault(); gScale = 1; });
+el.scroll.addEventListener('gesturechange', (e) => { e.preventDefault(); gScale = e.scale; el.pages.style.transform = `scale(${gScale})`; });
+el.scroll.addEventListener('gestureend', (e) => { e.preventDefault(); el.pages.style.transform = ''; setZoom(state.zoom * gScale); gScale = 1; });
 
-    const goTo = (i) => {
-      state.currentPageIndex = i;
-      state.pageViews[i]?.stage.scrollIntoView({ behavior: 'smooth' });
-      updatePageIndicator();
-    };
-    $('btn-prev-page').addEventListener('click', () => { if (state.currentPageIndex > 0) goTo(state.currentPageIndex - 1); });
-    $('btn-next-page').addEventListener('click', () => { if (state.currentPageIndex < state.pageViews.length - 1) goTo(state.currentPageIndex + 1); });
-    function askPage() {
-      const n = getCurrentNote(); if (!n || n.pages.length < 2) return;
-      const t = parseInt(prompt(`Ir a la página (1 - ${n.pages.length}):`, String(state.currentPageIndex + 1)), 10);
-      if (!isNaN(t) && t >= 1 && t <= n.pages.length) goTo(t - 1);
+/* ===== Motor de dibujo ===== */
+const isHL = (t) => t === 'highlighter-free' || t === 'highlighter-straight';
+const softPressure = (p) => (!p || p <= 0) ? .55 : Math.pow(Math.min(1, Math.max(.05, p)), .45);
+function penWidth(tool, w, pressure, scale = 1) {
+  scale = scale || 1; const p = Math.min(1, Math.max(.08, pressure || .55));
+  return tool === 'pen-uniform' ? Math.max(1, w * .0028 * scale * (.72 + p * .34)) : Math.max(.85, w * .0044 * scale * (.36 + p * .96));
+}
+function smoothPath(ctx, pts, w, h) {
+  ctx.moveTo(pts[0].x * w, pts[0].y * h);
+  for (let i = 1; i < pts.length - 1; i++) ctx.quadraticCurveTo(pts[i].x * w, pts[i].y * h, ((pts[i].x + pts[i + 1].x) * .5) * w, ((pts[i].y + pts[i + 1].y) * .5) * h);
+  const l = pts[pts.length - 1]; ctx.lineTo(l.x * w, l.y * h);
+}
+function beautify(stroke) {
+  const pts = stroke.points; if (!pts || pts.length < 3 || isHL(stroke.tool)) return;
+  let cur = pts.map((p) => ({ x: p.x, y: p.y, pressure: p.pressure || .55 }));
+  for (let pass = 0; pass < 2; pass++) {
+    const next = [cur[0]];
+    for (let i = 1; i < cur.length - 1; i++) {
+      const a = cur[i - 1], p = cur[i], b = cur[i + 1];
+      const v1x = p.x - a.x, v1y = p.y - a.y, v2x = b.x - p.x, v2y = b.y - p.y, d1 = Math.hypot(v1x, v1y), d2 = Math.hypot(v2x, v2y);
+      let wt = .5;
+      if (d1 > 1e-6 && d2 > 1e-6) { const cos = (v1x * v2x + v1y * v2y) / (d1 * d2); if (cos < .25) wt = .12; else if (cos < .65) wt = .3; }
+      next.push({ x: p.x * (1 - wt) + (a.x + b.x) * .5 * wt, y: p.y * (1 - wt) + (a.y + b.y) * .5 * wt, pressure: p.pressure * .6 + (a.pressure + b.pressure) * .5 * .4 });
     }
-    pageIndicator.addEventListener('click', askPage);
-    pageIndicator.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); askPage(); } });
-
-    async function setZoom(z) {
-      state.zoom = Math.min(2.2, Math.max(0.6, +z.toFixed(2)));
-      btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
-      await renderAllPages();
+    next.push(cur[cur.length - 1]); cur = next;
+  }
+  const n = cur.length;
+  if (n >= 4) {
+    cur[0].pressure = Math.max(.18, cur[0].pressure * .58); cur[1].pressure = Math.max(.26, cur[1].pressure * .82);
+    cur[n - 2].pressure = Math.max(.24, cur[n - 2].pressure * .78); cur[n - 1].pressure = Math.max(.14, cur[n - 1].pressure * .45);
+  }
+  stroke.points = cur;
+}
+function drawVarWidth(ctx, pts, w, h, tool, ws) {
+  for (let i = 1; i < pts.length; i++) {
+    const prev = pts[i - 1], curr = pts[i], next = pts[i + 1];
+    const sx = i === 1 ? prev.x * w : ((pts[i - 2].x + prev.x) * .5) * w, sy = i === 1 ? prev.y * h : ((pts[i - 2].y + prev.y) * .5) * h;
+    const cx = prev.x * w, cy = prev.y * h, ex = next ? ((curr.x + next.x) * .5) * w : curr.x * w, ey = next ? ((curr.y + next.y) * .5) * h : curr.y * h;
+    const w0 = penWidth(tool, w, prev.pressure, ws), w1 = penWidth(tool, w, curr.pressure, ws);
+    const steps = Math.max(1, Math.min(8, Math.ceil(Math.hypot(ex - sx, ey - sy) / 3.5)));
+    let lx = sx, ly = sy;
+    for (let s = 1; s <= steps; s++) {
+      const t = s / steps, mt = 1 - t, px = mt * mt * sx + 2 * mt * t * cx + t * t * ex, py = mt * mt * sy + 2 * mt * t * cy + t * t * ey;
+      ctx.lineWidth = w0 + (w1 - w0) * t; ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(px, py); ctx.stroke(); lx = px; ly = py;
     }
-    $('btn-zoom-in').addEventListener('click', () => setZoom(state.zoom + 0.2));
-    $('btn-zoom-out').addEventListener('click', () => setZoom(state.zoom - 0.2));
-    btnZoomReset.addEventListener('click', () => setZoom(1));
+  }
+}
+function drawStroke(ctx, stroke, width, height) {
+  const pts = stroke.points || []; if (!pts.length) return;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const ws = stroke.widthScale || 1;
+  if (isHL(stroke.tool)) {
+    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .36; ctx.strokeStyle = stroke.color;
+    ctx.lineWidth = Math.max(12, width * .024 * Math.max(.65, ws)); ctx.beginPath();
+    if (stroke.tool === 'highlighter-straight' && pts.length >= 2) {
+      const p0 = pts[0], p1 = pts[pts.length - 1], y0 = p0.y * height, y1 = p1.y * height;
+      const ay = Math.abs(y1 - y0) < Math.max(12, height * .015) && Math.abs(p1.x * width - p0.x * width) > 15 ? y0 : y1;
+      ctx.moveTo(p0.x * width, y0); ctx.lineTo(p1.x * width, ay);
+    } else if (pts.length === 1) { ctx.moveTo(pts[0].x * width, pts[0].y * height); ctx.lineTo(pts[0].x * width + .1, pts[0].y * height + .1); }
+    else smoothPath(ctx, pts, width, height);
+    ctx.stroke(); ctx.restore(); return;
+  }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = stroke.color;
+  if (pts.length === 1) { ctx.lineWidth = penWidth(stroke.tool, width, pts[0].pressure, ws); ctx.beginPath(); ctx.moveTo(pts[0].x * width, pts[0].y * height); ctx.lineTo(pts[0].x * width + .1, pts[0].y * height + .1); ctx.stroke(); }
+  else if (stroke.tool === 'pen-uniform' && !state.stabilizer) { ctx.lineWidth = penWidth('pen-uniform', width, .55, ws); ctx.beginPath(); smoothPath(ctx, pts, width, height); ctx.stroke(); }
+  else drawVarWidth(ctx, pts, width, height, stroke.tool, ws);
+  ctx.restore();
+}
+function drawIncremental(v, stroke) {
+  const pts = stroke.points, len = pts.length; if (len < 2) return;
+  const ctx = v.activeCtx, w = v.w, h = v.h;
+  ctx.save(); ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = stroke.color;
+  const c = pts[len - 1], p = pts[len - 2];
+  ctx.lineWidth = penWidth(stroke.tool, w, (c.pressure + p.pressure) * .5, stroke.widthScale); ctx.beginPath();
+  if (len === 2) { ctx.moveTo(p.x * w, p.y * h); ctx.lineTo(c.x * w, c.y * h); }
+  else { const o = pts[len - 3]; ctx.moveTo(((o.x + p.x) * .5) * w, ((o.y + p.y) * .5) * h); ctx.quadraticCurveTo(p.x * w, p.y * h, ((p.x + c.x) * .5) * w, ((p.y + c.y) * .5) * h); }
+  ctx.stroke(); ctx.restore();
+}
+function redrawStrokes(v, pd) {
+  if (!v.rendered || !pd) return;
+  const ctx = v.strokesC.getContext('2d'); ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0); ctx.clearRect(0, 0, v.w, v.h);
+  (pd.strokes || []).forEach((s) => drawStroke(ctx, s, v.w, v.h));
+}
+function clearActive(v) { v.activeCtx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0); v.activeCtx.clearRect(0, 0, v.w, v.h); }
 
-    document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => btn.addEventListener('click', () => {
-      document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
-      btn.classList.add('active'); btn.setAttribute('aria-pressed', 'true'); state.tool = btn.dataset.tool;
-    }));
-    document.querySelectorAll('.color-swatch').forEach((sw) => sw.addEventListener('click', () => {
-      document.querySelectorAll('.color-swatch').forEach((s) => s.classList.remove('active'));
-      sw.classList.add('active'); state.color = sw.dataset.color;
-    }));
+function distToSeg(px, py, x1, y1, x2, y2) {
+  const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2; if (l2 === 0) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2));
+  return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+}
+const bbCache = new WeakMap();
+function strokeHit(s, n, th) {
+  const pts = s.points || []; if (!pts.length) return true;
+  let bb = bbCache.get(s);
+  if (!bb || bb.n !== pts.length) {
+    bb = { n: pts.length, x0: 1, y0: 1, x1: 0, y1: 0 };
+    for (const p of pts) { bb.x0 = Math.min(bb.x0, p.x); bb.y0 = Math.min(bb.y0, p.y); bb.x1 = Math.max(bb.x1, p.x); bb.y1 = Math.max(bb.y1, p.y); }
+    bbCache.set(s, bb);
+  }
+  if (n.x < bb.x0 - th || n.x > bb.x1 + th || n.y < bb.y0 - th || n.y > bb.y1 + th) return false;
+  if (pts.length === 1) return Math.hypot(pts[0].x - n.x, pts[0].y - n.y) < th;
+  if (s.tool === 'highlighter-straight') { const a = pts[0], b = pts[pts.length - 1]; return distToSeg(n.x, n.y, a.x, a.y, b.x, b.y) < th; }
+  for (let i = 1; i < pts.length; i++) if (distToSeg(n.x, n.y, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y) < th) return true;
+  return false;
+}
+function eraseAtPoint(v, n, act) {
+  const note = getNote(); if (!note) return;
+  const strokes = note.pages[v.index].strokes; let removed = false;
+  for (let i = strokes.length - 1; i >= 0; i--) if (strokeHit(strokes[i], n, .022)) { act.ops.push({ t: 'd', i, s: strokes[i] }); strokes.splice(i, 1); removed = true; }
+  if (removed) { redrawStrokes(v, note.pages[v.index]); markDirty(note); }
+}
 
-    function undo() {
-      const n = getCurrentNote(); if (!n) return;
-      const pd = n.pages[state.currentPageIndex], view = state.pageViews[state.currentPageIndex];
-      if (!pd || !pd.strokes.length) return;
-      const rs = (redoStacks[n.id] = redoStacks[n.id] || {});
-      (rs[state.currentPageIndex] = rs[state.currentPageIndex] || []).push(pd.strokes.pop());
-      if (view) redrawStrokesCanvas(view, pd);
-      markNoteDirty(n);
+function attachDrawing(v) {
+  let drawing = false, cur = null, rect = null, lastTime = 0, smoothP = .55, eraseAct = null;
+  const cv = v.activeC;
+  const norm = (e, r) => ({ x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)), pressure: e.pointerType === 'pen' ? (e.pressure > 0 ? e.pressure : .5) : .5 });
+
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' || !v.rendered) return;
+    e.preventDefault(); state.page = v.index; updatePageIndicator();
+    cv.setPointerCapture(e.pointerId); rect = cv.getBoundingClientRect();
+    const pt = norm(e, rect); drawing = true; lastTime = e.timeStamp || performance.now(); smoothP = softPressure(pt.pressure); pt.pressure = smoothP;
+    if (state.tool === 'eraser') { eraseAct = { page: v.index, ops: [] }; eraseAtPoint(v, pt, eraseAct); return; }
+    cur = { tool: state.tool, color: state.color, widthScale: state.widthScale, points: [pt] }; clearActive(v);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drawing || e.pointerType === 'touch') return;
+    e.preventDefault();
+    const r = rect || cv.getBoundingClientRect();
+    if (state.tool === 'eraser') { if (eraseAct) eraseAtPoint(v, norm(e, r), eraseAct); return; }
+    if (!cur) return;
+    const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e], hl = isHL(state.tool); let added = false;
+    for (const ev of events) {
+      const raw = norm(ev, r), pts = cur.points, last = pts[pts.length - 1], dist = Math.hypot(raw.x - last.x, raw.y - last.y);
+      if (dist < .0011) continue;
+      const now = ev.timeStamp || performance.now(), dt = Math.max(4, now - lastTime); lastTime = now;
+      const a = (!hl && state.stabilizer) ? .62 : 1, x = last.x + (raw.x - last.x) * a, y = last.y + (raw.y - last.y) * a;
+      const velFactor = 1 - Math.min(1, (dist / dt) * 280) * .42;
+      smoothP = smoothP * .65 + softPressure(raw.pressure) * (state.stabilizer ? velFactor : 1) * .35;
+      pts.push({ x, y, pressure: smoothP }); added = true;
+      if (!hl) drawIncremental(v, cur);
     }
-    function redo() {
-      const n = getCurrentNote(); if (!n) return;
-      const stack = redoStacks[n.id] && redoStacks[n.id][state.currentPageIndex];
-      const pd = n.pages[state.currentPageIndex], view = state.pageViews[state.currentPageIndex];
-      if (!stack || !stack.length || !pd) return;
-      pd.strokes.push(stack.pop());
-      if (view) redrawStrokesCanvas(view, pd);
-      markNoteDirty(n);
+    if (hl && added) { clearActive(v); v.activeCtx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0); drawStroke(v.activeCtx, cur, v.w, v.h); }
+  });
+  function finish(e) {
+    if (!drawing) return;
+    drawing = false; rect = null;
+    if (cv.hasPointerCapture(e.pointerId)) cv.releasePointerCapture(e.pointerId);
+    const note = getNote();
+    if (state.tool === 'eraser') { if (note && eraseAct) pushAction(note, eraseAct); eraseAct = null; }
+    else if (cur && cur.points.length > 0 && note) {
+      if (state.stabilizer) beautify(cur);
+      const pd = note.pages[v.index]; pd.strokes.push(cur);
+      pushAction(note, { page: v.index, ops: [{ t: 'a', s: cur }] });
+      redrawStrokes(v, pd); markDirty(note);
     }
-    $('btn-undo').addEventListener('click', undo);
-    $('btn-redo').addEventListener('click', redo);
+    cur = null; clearActive(v);
+  }
+  cv.addEventListener('pointerup', finish); cv.addEventListener('pointercancel', finish);
+}
 
-    $('btn-stabilizer').addEventListener('click', (e) => {
-      state.stabilizer = !state.stabilizer;
-      e.currentTarget.textContent = state.stabilizer ? 'Letra fluida: ON' : 'Letra fluida: OFF';
-      e.currentTarget.classList.toggle('active', state.stabilizer);
-      showToast(state.stabilizer ? 'Embellecedor de letra activado' : 'Trazo sin suavizado');
-    });
+/* ===== Exportar PDF ===== */
+async function buildPdfBlob() {
+  const note = getNote(); if (!note) throw new Error('No hay nota activa');
+  flushSaves();
+  const { PDFDocument, BlendMode } = await ensurePdfLib(), out = await PDFDocument.create();
+  let src = null, srcBytes = null;
+  if (note.pdfDataUrl) { srcBytes = dataUrlToBytes(note.pdfDataUrl); src = await PDFDocument.load(srcBytes); }
+  const S = 2, mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w * S); c.height = Math.round(h * S); return c; };
+  const embed = (c) => out.embedPng(dataUrlToBytes(c.toDataURL('image/png')));
+  for (let i = 0; i < note.pages.length; i++) {
+    const pd = note.pages[i], hasSrc = src && i < src.getPageCount(); let page;
+    if (hasSrc) { const [cp] = await out.copyPages(src, [i]); page = out.addPage(cp); } else { const s = pageSize(pd); page = out.addPage([s.width, s.height]); }
+    const { width, height } = page.getSize(), strokes = pd.strokes || [];
+    if (!hasSrc) { const b = mkCanvas(width, height); drawPaper(b.getContext('2d'), b.width, b.height, note.paperTemplate || 'plain'); page.drawImage(await embed(b), { x: 0, y: 0, width, height }); }
+    const hls = strokes.filter((s) => isHL(s.tool));
+    if (hls.length) { const c = mkCanvas(width, height), ctx = c.getContext('2d'); hls.forEach((s) => drawStroke(ctx, s, c.width, c.height)); page.drawImage(await embed(c), { x: 0, y: 0, width, height, blendMode: BlendMode.Multiply }); }
+    const pens = strokes.filter((s) => !isHL(s.tool));
+    if (pens.length) { const c = mkCanvas(width, height), ctx = c.getContext('2d'); pens.forEach((s) => drawStroke(ctx, s, c.width, c.height)); page.drawImage(await embed(c), { x: 0, y: 0, width, height }); }
+  }
+  await out.attach(new TextEncoder().encode(JSON.stringify({ version: 2, paperTemplate: note.paperTemplate || 'plain', pages: note.pages })), 'trazo-editable.json', { mimeType: 'application/json' });
+  if (srcBytes) await out.attach(srcBytes, 'trazo-original.pdf', { mimeType: 'application/pdf' });
+  return new Blob([await out.save()], { type: 'application/pdf' });
+}
+async function downloadPdf() {
+  const note = getNote(); if (!note) return;
+  setBusy('btn-export', true);
+  try {
+    toast('Generando PDF...', 8000);
+    const url = URL.createObjectURL(await buildPdfBlob()), a = document.createElement('a');
+    a.href = url; a.download = `${(note.title || 'nota-trazo').replace(/[^a-zA-Z0-9_-]+/g, '-')}.pdf`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 3000); toast('PDF descargado');
+  } catch (err) { console.error(err); toast('Error al generar el PDF'); }
+  finally { setBusy('btn-export', false); }
+}
 
-    $('btn-palm-mode').addEventListener('click', (e) => {
-      state.palmOnly = !state.palmOnly;
-      e.currentTarget.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
-      e.currentTarget.classList.toggle('active', state.palmOnly);
-      scrollArea.classList.toggle('palm-only', state.palmOnly);
-      showToast(state.palmOnly ? 'Solo lápiz: usá 2 dedos para mover la hoja' : '1 dedo desplaza, lápiz escribe');
-    });
+/* ===== Eventos de UI ===== */
+$('btn-new').addEventListener('click', async () => openNote((await createNewNote('Nota A4', [blankPage()])).id));
+$('btn-upload').addEventListener('click', () => { el.pdfInput.value = ''; el.pdfInput.click(); });
+el.pdfInput.addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; if (f) handlePdfUpload(f); });
+el.login.addEventListener('click', loginWithGoogle);
+el.logout.addEventListener('click', async () => { flushSaves(); await signOut(auth); toast('Sesión cerrada'); });
+el.syncAll.addEventListener('click', syncAllPending);
+$('search').addEventListener('input', (e) => { state.filter = e.target.value; renderGrid(); });
 
-    $('btn-export-pdf').addEventListener('click', downloadAnnotatedPdf);
-    $('btn-sync-now').addEventListener('click', async () => {
-      if (!currentUser) { await loginWithGoogle(); return; }
-      const n = getCurrentNote();
-      if (n) await syncNoteToCloud(n, false);
-    });
+$('btn-back').addEventListener('click', async () => {
+  flushSaves(); ++renderId;
+  if (observer) observer.disconnect();
+  state.views.forEach(freePage);
+  if (state.pdfDoc) { try { await state.pdfDoc.destroy(); } catch {} state.pdfDoc = null; }
+  state.currentNoteId = null; state.views = []; el.pages.innerHTML = '';
+  renderGrid(); el.editor.classList.add('hidden'); el.home.classList.remove('hidden');
+});
+el.title.addEventListener('input', () => { const n = getNote(); if (n) { n.title = el.title.value; markDirty(n); } });
+el.width.addEventListener('change', () => { state.widthScale = parseFloat(el.width.value) || .55; });
+el.paper.addEventListener('change', async () => { const n = getNote(); if (!n) return; n.paperTemplate = el.paper.value; markDirty(n); await renderAllPages(); });
 
-    document.addEventListener('keydown', (e) => {
-      if (editorView.classList.contains('hidden') || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
-      else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
-      else if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); const n = getCurrentNote(); if (n && currentUser) syncNoteToCloud(n, false); }
-      else if (!mod && /^[1-5]$/.test(e.key)) { document.querySelectorAll('.tool-btn[data-tool]')[+e.key - 1]?.click(); }
-    });
+$('btn-add-page').addEventListener('click', async () => {
+  const n = getNote(); if (!n) return;
+  const np = blankPage(), idx = n.pages.length; n.pages.push(np); markDirty(n);
+  const { w, dpr } = layout(), v = createPageView(np, idx, w, dpr);
+  if (observer) observer.observe(v.stage);
+  await renderPage(v, renderId); state.page = idx; updatePageIndicator(); v.stage.scrollIntoView({ behavior: 'smooth' });
+});
+$('btn-del-page').addEventListener('click', async () => {
+  const n = getNote(); if (!n) return;
+  if (n.pages.length < 2) return toast('La nota necesita al menos una página');
+  const i = state.page;
+  if (state.pdfDoc && i < state.pdfDoc.numPages) return toast('No se pueden borrar páginas originales de un PDF');
+  if (!confirm(`¿Borrar la página ${i + 1}? Esta acción no se puede deshacer.`)) return;
+  n.pages.splice(i, 1); state.page = Math.max(0, i - 1); delete hist[n.id]; markDirty(n); await renderAllPages();
+});
+const goTo = (i) => { state.page = i; if (state.views[i]) state.views[i].stage.scrollIntoView({ behavior: 'smooth' }); updatePageIndicator(); };
+$('btn-prev').addEventListener('click', () => { if (state.page > 0) goTo(state.page - 1); });
+$('btn-next').addEventListener('click', () => { if (state.page < state.views.length - 1) goTo(state.page + 1); });
+el.pageInput.addEventListener('change', () => { const n = getNote(), t = parseInt(el.pageInput.value, 10); if (n && t >= 1 && t <= n.pages.length) goTo(t - 1); else updatePageIndicator(); });
 
-    (async () => {
-      await loadAllNotesFromDb();
-      renderNotesGrid();
-      onAuthStateChanged(auth, async (user) => {
-        currentUser = user;
-        updateAuthUi(user);
-        if (user) {
-          startCloudListener(user.uid);
-          for (const n of state.notes) {
-            if (n.dirty || !n.cloudSynced) syncNoteToCloud(n, true);
-          }
-        } else if (unsubscribeCloud) {
-          unsubscribeCloud();
-          unsubscribeCloud = null;
-        }
-      });
-    })();
-  </script>
+$('btn-zoom-in').addEventListener('click', () => setZoom(state.zoom + .2));
+$('btn-zoom-out').addEventListener('click', () => setZoom(state.zoom - .2));
+el.zoomReset.addEventListener('click', () => setZoom(1));
+document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => btn.addEventListener('click', () => {
+  document.querySelectorAll('.tool-btn[data-tool]').forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+  btn.classList.add('active'); btn.setAttribute('aria-pressed', 'true'); state.tool = btn.dataset.tool;
+}));
+document.querySelectorAll('.swatch').forEach((sw) => sw.addEventListener('click', () => {
+  document.querySelectorAll('.swatch').forEach((s) => s.classList.remove('active')); sw.classList.add('active'); state.color = sw.dataset.color;
+}));
+$('btn-undo').addEventListener('click', undo); $('btn-redo').addEventListener('click', redo);
+$('btn-stab').addEventListener('click', (e) => {
+  state.stabilizer = !state.stabilizer; e.currentTarget.textContent = state.stabilizer ? 'Letra fluida: ON' : 'Letra fluida: OFF';
+  e.currentTarget.classList.toggle('active', state.stabilizer); toast(state.stabilizer ? 'Embellecedor de letra activado' : 'Trazo sin suavizado');
+});
+$('btn-palm').addEventListener('click', (e) => {
+  state.palmOnly = !state.palmOnly; e.currentTarget.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
+  e.currentTarget.classList.toggle('active', state.palmOnly); el.scroll.classList.toggle('palm-only', state.palmOnly);
+  toast(state.palmOnly ? 'Solo lápiz: usá 2 dedos para mover la hoja' : '1 dedo desplaza, lápiz escribe');
+});
+$('btn-export').addEventListener('click', downloadPdf);
+$('btn-sync-now').addEventListener('click', async () => { if (!currentUser) return loginWithGoogle(); const n = getNote(); if (n) await syncNoteToCloud(n, false); });
+
+document.addEventListener('keydown', (e) => {
+  if (el.editor.classList.contains('hidden') || /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if (mod && k === 'y') { e.preventDefault(); redo(); }
+  else if (mod && k === 's') { e.preventDefault(); const n = getNote(); if (n && currentUser) syncNoteToCloud(n, false); }
+  else if (!mod && /^[1-5]$/.test(e.key)) { const b = document.querySelectorAll('.tool-btn[data-tool]')[+e.key - 1]; if (b) b.click(); }
+});
+
+(async () => {
+  await loadAllNotesFromDb(); renderGrid();
+  onAuthStateChanged(auth, async (user) => {
+    currentUser = user; updateAuthUi(user);
+    if (user) {
+      startCloudListener(user.uid);
+      await processPendingDeletes();
+      for (const n of state.notes) if (n.dirty || !n.cloudSynced) syncNoteToCloud(n, true);
+    } else if (unsubscribeCloud) { unsubscribeCloud(); unsubscribeCloud = null; }
+  });
+})();
+</script>
 </body>
 </html>
