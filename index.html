@@ -263,13 +263,13 @@ async function createNewNote(title = 'Nota A4', pages = [blankPage()], pdfDataUr
   return note;
 }
 
-/* ===== Deshacer / rehacer (incluye la goma y el borrado) ===== */
+/* ===== Deshacer / rehacer (incluye goma y borrado) ===== */
 const H = (id) => hist[id] || (hist[id] = { u: [], r: [] });
 function pushAction(note, act) { if (!act.ops.length) return; const h = H(note.id); h.u.push(act); if (h.u.length > 200) h.u.shift(); h.r = []; }
 function removeStroke(arr, s) { const i = arr.indexOf(s); if (i >= 0) arr.splice(i, 1); }
-function applyAction(note, act, undo) {
+function applyAction(note, act, undoFlag) {
   const strokes = note.pages[act.page] && note.pages[act.page].strokes; if (!strokes) return;
-  if (undo) for (let i = act.ops.length - 1; i >= 0; i--) { const o = act.ops[i]; o.t === 'a' ? removeStroke(strokes, o.s) : strokes.splice(o.i, 0, o.s); }
+  if (undoFlag) for (let i = act.ops.length - 1; i >= 0; i--) { const o = act.ops[i]; o.t === 'a' ? removeStroke(strokes, o.s) : strokes.splice(o.i, 0, o.s); }
   else for (const o of act.ops) { o.t === 'a' ? strokes.push(o.s) : removeStroke(strokes, o.s); }
   const v = state.views[act.page]; if (v) redrawStrokes(v, note.pages[act.page]);
   markDirty(note);
@@ -288,17 +288,21 @@ async function loginWithGoogle() {
   catch (err) {
     const redirectCodes = ['auth/popup-blocked', 'auth/cancelled-popup-request', 'auth/operation-not-supported-in-this-environment'];
     if (err && redirectCodes.includes(err.code)) await signInWithRedirect(auth, provider);
-    else if (err && err.code !== 'auth/popup-closed-by-user') { console.error(err); toast('No se pudo iniciar sesión. Verificá que el dominio esté autorizado en Firebase.'); }
+    else if (err && err.code !== 'auth/popup-closed-by-user') { console.error(err); toast(`No se pudo iniciar sesión (${err?.code || 'error'}).`); }
   }
 }
 const chunkCol = (uid, id, sub) => collection(fsDb, 'users', uid, 'notes', id, sub);
 
-async function uploadChunks(uid, id, sub, data, perBatch) {
+async function uploadChunks(uid, id, sub, data, perBatch, onProgress) {
   const total = Math.ceil(data.length / CHUNK);
   for (let i = 0; i < total; i += perBatch) {
     const b = writeBatch(fsDb);
-    for (let j = i; j < Math.min(i + perBatch, total); j++) b.set(doc(fsDb, 'users', uid, 'notes', id, sub, String(j)), { index: j, data: data.slice(j * CHUNK, (j + 1) * CHUNK) });
+    const end = Math.min(i + perBatch, total);
+    for (let j = i; j < end; j++) {
+      b.set(doc(fsDb, 'users', uid, 'notes', id, sub, String(j)), { index: j, data: data.slice(j * CHUNK, (j + 1) * CHUNK) });
+    }
     await b.commit();
+    if (onProgress) onProgress(end, total);
   }
   return total;
 }
@@ -310,7 +314,7 @@ async function downloadChunks(uid, id, sub, expected) {
 async function pruneChunks(uid, id, sub, keep) {
   const snap = await getDocs(chunkCol(uid, id, sub));
   const refs = snap.docs.filter((d) => Number(d.id) >= keep).map((d) => d.ref);
-  for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(fsDb); refs.slice(i, i + 400).forEach((r) => b.delete(r)); await b.commit(); }
+  for (let i = 0; i < refs.length; i += 200) { const b = writeBatch(fsDb); refs.slice(i, i + 200).forEach((r) => b.delete(r)); await b.commit(); }
 }
 async function downloadPdfChunks(uid, note) {
   const joined = await downloadChunks(uid, note.id, 'pdfChunks', note.pdfChunkCount);
@@ -327,17 +331,20 @@ async function syncNoteToCloud(note, silent = false) {
   if (!currentUser || !note) return;
   if (syncing.has(note.id)) { note._resync = true; return; }
   syncing.add(note.id);
+  if (!silent) setBusy('btn-sync-now', true);
   try {
     const uid = currentUser.uid, revAtStart = note.rev || 0;
     if (note.pdfDataUrl && !note.pdfSynced) {
-      if (!silent) toast('Subiendo PDF a la nube...', 8000);
-      note.pdfChunkCount = await uploadChunks(uid, note.id, 'pdfChunks', note.pdfDataUrl, 10);
+      if (!silent) toast('Subiendo PDF a la nube...', 12000);
+      note.pdfChunkCount = await uploadChunks(uid, note.id, 'pdfChunks', note.pdfDataUrl, 2, (done, total) => {
+        if (!silent && total > 2) toast(`Subiendo PDF (${done}/${total})...`, 12000);
+      });
       await pruneChunks(uid, note.id, 'pdfChunks', note.pdfChunkCount);
       note.pdfSynced = true;
     }
     const json = JSON.stringify(compactPages(note.pages));
     let inline = json, pageChunkCount = 0;
-    if (json.length > INLINE_MAX) { pageChunkCount = await uploadChunks(uid, note.id, 'pageChunks', json, 5); inline = ''; }
+    if (json.length > INLINE_MAX) { pageChunkCount = await uploadChunks(uid, note.id, 'pageChunks', json, 3); inline = ''; }
     if (pageChunkCount || note.hadPageChunks) await pruneChunks(uid, note.id, 'pageChunks', pageChunkCount);
     note.hadPageChunks = !!pageChunkCount;
     await setDoc(doc(fsDb, 'users', uid, 'notes', note.id), {
@@ -345,7 +352,7 @@ async function syncNoteToCloud(note, silent = false) {
       paperTemplate: note.paperTemplate || 'plain', hasPdf: !!(note.pdfDataUrl || note.hasPdf), pdfChunkCount: note.pdfChunkCount || 0,
       pageChunkCount, pagesJson: inline, deleted: false
     }, { merge: true });
-    if ((note.rev || 0) === revAtStart) note.dirty = false; else scheduleSave(note); // cambios durante la subida: no marcar como sincronizada
+    if ((note.rev || 0) === revAtStart) note.dirty = false; else scheduleSave(note);
     note.cloudSynced = true;
     await saveNoteToDb(note);
     if (state.currentNoteId === note.id) updatePill(note);
@@ -353,14 +360,15 @@ async function syncNoteToCloud(note, silent = false) {
     if (!silent) toast('Guardado en la nube');
   } catch (err) {
     console.error('Error sincronizando con Firebase:', err);
-    if (!silent) toast('No se pudo guardar en la nube. Seguís trabajando local.');
+    if (!silent) toast(`No se pudo guardar en la nube (${err?.code || 'red'}). Seguís local.`, 5500);
   } finally {
     syncing.delete(note.id);
+    if (!silent) setBusy('btn-sync-now', false);
     if (note._resync) { note._resync = false; scheduleSave(note); }
   }
 }
 
-/* Borrados: tombstone en Firestore + cola local si falla (offline) */
+/* Borrados: tombstone en Firestore + cola local offline */
 const getPendingDel = () => { try { return JSON.parse(localStorage.getItem(PENDING_DEL_KEY) || '[]'); } catch { return []; } };
 const setPendingDel = (a) => { try { localStorage.setItem(PENDING_DEL_KEY, JSON.stringify(a)); } catch {} };
 async function deleteNoteFromCloud(noteId) {
@@ -376,6 +384,15 @@ async function processPendingDeletes() {
   setPendingDel(left);
 }
 
+async function closeEditor() {
+  flushSaves(); ++renderId;
+  if (observer) observer.disconnect();
+  state.views.forEach(freePage);
+  if (state.pdfDoc) { try { await state.pdfDoc.destroy(); } catch {} state.pdfDoc = null; }
+  state.currentNoteId = null; state.views = []; el.pages.innerHTML = ''; el.pages.style.transform = '';
+  renderGrid(); el.editor.classList.add('hidden'); el.home.classList.remove('hidden');
+}
+
 function startCloudListener(uid) {
   if (unsubscribeCloud) unsubscribeCloud();
   unsubscribeCloud = onSnapshot(collection(fsDb, 'users', uid, 'notes'), async (snap) => {
@@ -383,9 +400,17 @@ function startCloudListener(uid) {
     for (const ds of snap.docs) {
       if (ds.metadata.hasPendingWrites) continue;
       const r = ds.data();
-      const stamp = (r.serverUpdated && r.serverUpdated.toMillis && r.serverUpdated.toMillis()) || Date.parse(r.updatedAt || 0) || 0; // reloj del servidor, no del dispositivo
+      const stamp = (r.serverUpdated && r.serverUpdated.toMillis && r.serverUpdated.toMillis()) || Date.parse(r.updatedAt || 0) || 0;
       if (r.deleted) {
-        if (state.notes.some((n) => n.id === r.id)) { state.notes = state.notes.filter((n) => n.id !== r.id); await deleteNoteFromDb(r.id); changed = true; }
+        if (state.notes.some((n) => n.id === r.id)) {
+          state.notes = state.notes.filter((n) => n.id !== r.id);
+          await deleteNoteFromDb(r.id);
+          changed = true;
+          if (state.currentNoteId === r.id) {
+            await closeEditor();
+            toast('Esta nota fue borrada desde otro dispositivo');
+          }
+        }
         continue;
       }
       let local = state.notes.find((n) => n.id === r.id);
@@ -395,7 +420,7 @@ function startCloudListener(uid) {
       let pages = [blankPage()];
       try { if (raw) pages = JSON.parse(raw); } catch {}
       local = state.notes.find((n) => n.id === r.id);
-      if (local && local.dirty) continue; // cambió mientras descargábamos
+      if (local && local.dirty) continue;
       if (!local) {
         local = { id: r.id, title: r.title || 'Nota A4', updatedAt: r.updatedAt, pdfDataUrl: null, hasPdf: !!r.hasPdf, pdfChunkCount: r.pdfChunkCount || 0, pdfSynced: !!r.hasPdf,
           cloudSynced: true, paperTemplate: r.paperTemplate || 'plain', dirty: false, rev: 0, remoteStamp: stamp, hadPageChunks: r.pageChunkCount > 0, pages };
@@ -522,7 +547,7 @@ async function handlePdfUpload(file) {
   } catch (err) { console.error(err); toast('Error al leer el PDF. Verificá que no tenga contraseña.'); }
 }
 
-/* ===== Render de páginas ===== */
+/* ===== Render de páginas (sin pantalla negra) ===== */
 let renderId = 0, observer = null;
 const pageSize = (p) => (p.pdfWidth && p.pdfHeight) ? { width: p.pdfWidth, height: p.pdfHeight } : p.orientation === 'landscape' ? { width: A4_H, height: A4_W } : { width: A4_W, height: A4_H };
 
@@ -561,14 +586,21 @@ async function renderPage(v, myId) {
   v.rendered = true;
   const { dpr, w, h } = v;
   [v.pdfC, v.strokesC, v.activeC].forEach((c) => { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); });
-  const p = v.pdfC.getContext('2d'); p.setTransform(1, 0, 0, 1, 0, 0); p.fillStyle = '#fff'; p.fillRect(0, 0, v.pdfC.width, v.pdfC.height);
+  const p = v.pdfC.getContext('2d');
+  const isPdfPage = !!(state.pdfDoc && v.index < state.pdfDoc.numPages);
+  p.setTransform(1, 0, 0, 1, 0, 0);
+  p.fillStyle = isPdfPage ? '#fff' : '#FCFBF8';
+  p.fillRect(0, 0, v.pdfC.width, v.pdfC.height);
   try {
-    if (state.pdfDoc && v.index < state.pdfDoc.numPages) {
+    if (isPdfPage) {
       const pg = await state.pdfDoc.getPage(v.index + 1);
       if (myId !== renderId || !v.rendered) return;
       const vp1 = pg.getViewport({ scale: 1 }), viewport = pg.getViewport({ scale: v.pdfC.width / vp1.width });
       v.renderTask = pg.render({ canvasContext: p, viewport }); await v.renderTask.promise; v.renderTask = null;
-    } else { p.setTransform(dpr, 0, 0, dpr, 0, 0); drawPaper(p, w, h, note.paperTemplate || 'plain'); }
+    } else {
+      p.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawPaper(p, w, h, note.paperTemplate || 'plain');
+    }
   } catch (err) { v.renderTask = null; if (err && err.name !== 'RenderingCancelledException') console.warn('Render página:', err); }
   if (myId !== renderId || !v.rendered) return;
   clearActive(v); redrawStrokes(v, note.pages[v.index]);
@@ -579,7 +611,7 @@ function createPageView(pd, i, w, dpr) {
   const mk = (cls) => { const c = document.createElement('canvas'); c.className = cls; c.style.width = w + 'px'; c.style.height = h + 'px'; c.width = 0; c.height = 0; stage.appendChild(c); return c; };
   const pdfC = mk('pdf-c'), strokesC = mk('strokes-c'), activeC = mk('active-c');
   el.pages.appendChild(stage);
-  const v = { index: i, stage, pdfC, strokesC, activeC, activeCtx: activeC.getContext('2d', { desynchronized: true }) || activeC.getContext('2d'), w, h, dpr, rendered: false, renderTask: null };
+  const v = { index: i, stage, pdfC, strokesC, activeC, activeCtx: activeC.getContext('2d'), w, h, dpr, rendered: false, renderTask: null };
   stage._view = v; state.views.push(v); attachDrawing(v); return v;
 }
 const layout = () => ({ w: Math.round(Math.min(Math.max(260, el.scroll.clientWidth - 24), 860) * state.zoom), dpr: Math.min(window.devicePixelRatio || 1, 2) });
@@ -605,40 +637,63 @@ el.scroll.addEventListener('scroll', () => {
   for (const v of state.views) if (v.stage.offsetTop <= mid && v.stage.offsetTop + v.stage.offsetHeight >= mid) { if (state.page !== v.index) { state.page = v.index; updatePageIndicator(); } break; }
 }, { passive: true });
 
-/* Dos dedos en "solo lápiz": desplazar */
-let mid2 = null;
-el.scroll.addEventListener('touchstart', (e) => { if (e.touches.length === 2) mid2 = { x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 }; }, { passive: true });
-el.scroll.addEventListener('touchmove', (e) => {
-  if (e.touches.length === 2 && mid2 && state.palmOnly) {
-    const x = (e.touches[0].clientX + e.touches[1].clientX) / 2, y = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-    el.scroll.scrollLeft -= x - mid2.x; el.scroll.scrollTop -= y - mid2.y; mid2 = { x, y };
-  }
-}, { passive: true });
-el.scroll.addEventListener('touchend', (e) => { if (e.touches.length < 2) mid2 = null; });
-
-/* Zoom: botones, Ctrl+rueda / trackpad, y pellizco en iPad/Safari (gesture events) */
+/* Zoom y desplazamiento con 2 dedos (Android + iPad/Safari + Ctrl+rueda) */
 let zoomTimer = null, pendingZoom = 1;
 async function setZoom(z) {
   state.zoom = Math.min(2.2, Math.max(.6, +z.toFixed(2)));
-  el.zoomReset.textContent = `${Math.round(state.zoom * 100)}%`; await renderAllPages();
+  el.zoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
+  el.pages.style.transform = '';
+  await renderAllPages();
 }
+let mid2 = null, dist2 = 0, pinchScale = 1, pinching = false;
+el.scroll.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2) {
+    const t0 = e.touches[0], t1 = e.touches[1];
+    mid2 = { x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
+    dist2 = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+    pinchScale = 1; pinching = false;
+  }
+}, { passive: true });
+el.scroll.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 2 && mid2) {
+    const t0 = e.touches[0], t1 = e.touches[1];
+    const x = (t0.clientX + t1.clientX) / 2, y = (t0.clientY + t1.clientY) / 2;
+    const d = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+    if (dist2 > 10 && Math.abs(d - dist2) > 12) {
+      pinching = true; e.preventDefault();
+      pinchScale = Math.min(2.4, Math.max(.45, d / dist2));
+      el.pages.style.transform = `scale(${pinchScale})`;
+    } else if (!pinching && state.palmOnly) {
+      e.preventDefault();
+      el.scroll.scrollLeft -= x - mid2.x; el.scroll.scrollTop -= y - mid2.y;
+    }
+    mid2 = { x, y };
+  }
+}, { passive: false });
+el.scroll.addEventListener('touchend', (e) => {
+  if (e.touches.length < 2) {
+    if (pinching && Math.abs(pinchScale - 1) > .04) setZoom(state.zoom * pinchScale);
+    else el.pages.style.transform = '';
+    mid2 = null; dist2 = 0; pinchScale = 1; pinching = false;
+  }
+});
 el.scroll.addEventListener('wheel', (e) => {
   if (!e.ctrlKey) return;
   e.preventDefault(); pendingZoom *= e.deltaY < 0 ? 1.06 : .94;
   el.pages.style.transform = `scale(${pendingZoom})`;
-  clearTimeout(zoomTimer); zoomTimer = setTimeout(() => { const z = state.zoom * pendingZoom; pendingZoom = 1; el.pages.style.transform = ''; setZoom(z); }, 160);
+  clearTimeout(zoomTimer); zoomTimer = setTimeout(() => { const z = state.zoom * pendingZoom; pendingZoom = 1; setZoom(z); }, 160);
 }, { passive: false });
 let gScale = 1;
 el.scroll.addEventListener('gesturestart', (e) => { e.preventDefault(); gScale = 1; });
 el.scroll.addEventListener('gesturechange', (e) => { e.preventDefault(); gScale = e.scale; el.pages.style.transform = `scale(${gScale})`; });
-el.scroll.addEventListener('gestureend', (e) => { e.preventDefault(); el.pages.style.transform = ''; setZoom(state.zoom * gScale); gScale = 1; });
+el.scroll.addEventListener('gestureend', (e) => { e.preventDefault(); const z = state.zoom * gScale; gScale = 1; setZoom(z); });
 
-/* ===== Motor de dibujo ===== */
+/* ===== Motor de dibujo (polígono de tinta rápido) ===== */
 const isHL = (t) => t === 'highlighter-free' || t === 'highlighter-straight';
 const softPressure = (p) => (!p || p <= 0) ? .55 : Math.pow(Math.min(1, Math.max(.05, p)), .45);
 function penWidth(tool, w, pressure, scale = 1) {
   scale = scale || 1; const p = Math.min(1, Math.max(.08, pressure || .55));
-  return tool === 'pen-uniform' ? Math.max(1, w * .0028 * scale * (.72 + p * .34)) : Math.max(.85, w * .0044 * scale * (.36 + p * .96));
+  return tool === 'pen-uniform' ? Math.max(1, w * .0028 * scale * (.76 + p * .3)) : Math.max(.85, w * .0045 * scale * (.34 + p * .98));
 }
 function smoothPath(ctx, pts, w, h) {
   ctx.moveTo(pts[0].x * w, pts[0].y * h);
@@ -666,19 +721,40 @@ function beautify(stroke) {
   }
   stroke.points = cur;
 }
-function drawVarWidth(ctx, pts, w, h, tool, ws) {
-  for (let i = 1; i < pts.length; i++) {
-    const prev = pts[i - 1], curr = pts[i], next = pts[i + 1];
-    const sx = i === 1 ? prev.x * w : ((pts[i - 2].x + prev.x) * .5) * w, sy = i === 1 ? prev.y * h : ((pts[i - 2].y + prev.y) * .5) * h;
-    const cx = prev.x * w, cy = prev.y * h, ex = next ? ((curr.x + next.x) * .5) * w : curr.x * w, ey = next ? ((curr.y + next.y) * .5) * h : curr.y * h;
-    const w0 = penWidth(tool, w, prev.pressure, ws), w1 = penWidth(tool, w, curr.pressure, ws);
-    const steps = Math.max(1, Math.min(8, Math.ceil(Math.hypot(ex - sx, ey - sy) / 3.5)));
-    let lx = sx, ly = sy;
-    for (let s = 1; s <= steps; s++) {
-      const t = s / steps, mt = 1 - t, px = mt * mt * sx + 2 * mt * t * cx + t * t * ex, py = mt * mt * sy + 2 * mt * t * cy + t * t * ey;
-      ctx.lineWidth = w0 + (w1 - w0) * t; ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(px, py); ctx.stroke(); lx = px; ly = py;
-    }
+function drawInkPolygon(ctx, pts, w, h, tool, ws) {
+  const n = pts.length;
+  const left = new Array(n), right = new Array(n);
+  let lastNx = 0, lastNy = 1;
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], px = p.x * w, py = p.y * h;
+    const prev = pts[i > 0 ? i - 1 : 0], next = pts[i < n - 1 ? i + 1 : n - 1];
+    const tx = (next.x - prev.x) * w, ty = (next.y - prev.y) * h;
+    const len = Math.hypot(tx, ty);
+    if (len > 1e-4) { lastNx = -ty / len; lastNy = tx / len; }
+    const r = penWidth(tool, w, p.pressure, ws) * .5;
+    left[i] = [px + lastNx * r, py + lastNy * r];
+    right[i] = [px - lastNx * r, py - lastNy * r];
   }
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.beginPath();
+  ctx.moveTo(left[0][0], left[0][1]);
+  for (let i = 1; i < n - 1; i++) {
+    ctx.quadraticCurveTo(left[i][0], left[i][1], (left[i][0] + left[i + 1][0]) * .5, (left[i][1] + left[i + 1][1]) * .5);
+  }
+  ctx.lineTo(left[n - 1][0], left[n - 1][1]);
+  ctx.lineTo(right[n - 1][0], right[n - 1][1]);
+  for (let i = n - 2; i > 0; i--) {
+    ctx.quadraticCurveTo(right[i][0], right[i][1], (right[i][0] + right[i - 1][0]) * .5, (right[i][1] + right[i - 1][1]) * .5);
+  }
+  ctx.lineTo(right[0][0], right[0][1]);
+  ctx.closePath();
+  ctx.fill();
+  const r0 = penWidth(tool, w, pts[0].pressure, ws) * .5;
+  const r1 = penWidth(tool, w, pts[n - 1].pressure, ws) * .5;
+  ctx.beginPath();
+  ctx.arc(pts[0].x * w, pts[0].y * h, r0, 0, Math.PI * 2);
+  ctx.arc(pts[n - 1].x * w, pts[n - 1].y * h, r1, 0, Math.PI * 2);
+  ctx.fill();
 }
 function drawStroke(ctx, stroke, width, height) {
   const pts = stroke.points || []; if (!pts.length) return;
@@ -695,10 +771,15 @@ function drawStroke(ctx, stroke, width, height) {
     else smoothPath(ctx, pts, width, height);
     ctx.stroke(); ctx.restore(); return;
   }
-  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = stroke.color;
-  if (pts.length === 1) { ctx.lineWidth = penWidth(stroke.tool, width, pts[0].pressure, ws); ctx.beginPath(); ctx.moveTo(pts[0].x * width, pts[0].y * height); ctx.lineTo(pts[0].x * width + .1, pts[0].y * height + .1); ctx.stroke(); }
-  else if (stroke.tool === 'pen-uniform' && !state.stabilizer) { ctx.lineWidth = penWidth('pen-uniform', width, .55, ws); ctx.beginPath(); smoothPath(ctx, pts, width, height); ctx.stroke(); }
-  else drawVarWidth(ctx, pts, width, height, stroke.tool, ws);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = stroke.color; ctx.fillStyle = stroke.color;
+  if (pts.length === 1) {
+    const r = penWidth(stroke.tool, width, pts[0].pressure, ws) * .5;
+    ctx.beginPath(); ctx.arc(pts[0].x * width, pts[0].y * height, r, 0, Math.PI * 2); ctx.fill();
+  } else if (stroke.tool === 'pen-uniform' && !state.stabilizer) {
+    ctx.lineWidth = penWidth('pen-uniform', width, .55, ws); ctx.beginPath(); smoothPath(ctx, pts, width, height); ctx.stroke();
+  } else {
+    drawInkPolygon(ctx, pts, width, height, stroke.tool, ws);
+  }
   ctx.restore();
 }
 function drawIncremental(v, stroke) {
@@ -838,14 +919,7 @@ el.logout.addEventListener('click', async () => { flushSaves(); await signOut(au
 el.syncAll.addEventListener('click', syncAllPending);
 $('search').addEventListener('input', (e) => { state.filter = e.target.value; renderGrid(); });
 
-$('btn-back').addEventListener('click', async () => {
-  flushSaves(); ++renderId;
-  if (observer) observer.disconnect();
-  state.views.forEach(freePage);
-  if (state.pdfDoc) { try { await state.pdfDoc.destroy(); } catch {} state.pdfDoc = null; }
-  state.currentNoteId = null; state.views = []; el.pages.innerHTML = '';
-  renderGrid(); el.editor.classList.add('hidden'); el.home.classList.remove('hidden');
-});
+$('btn-back').addEventListener('click', closeEditor);
 el.title.addEventListener('input', () => { const n = getNote(); if (n) { n.title = el.title.value; markDirty(n); } });
 el.width.addEventListener('change', () => { state.widthScale = parseFloat(el.width.value) || .55; });
 el.paper.addEventListener('change', async () => { const n = getNote(); if (!n) return; n.paperTemplate = el.paper.value; markDirty(n); await renderAllPages(); });
@@ -888,7 +962,7 @@ $('btn-stab').addEventListener('click', (e) => {
 $('btn-palm').addEventListener('click', (e) => {
   state.palmOnly = !state.palmOnly; e.currentTarget.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
   e.currentTarget.classList.toggle('active', state.palmOnly); el.scroll.classList.toggle('palm-only', state.palmOnly);
-  toast(state.palmOnly ? 'Solo lápiz: usá 2 dedos para mover la hoja' : '1 dedo desplaza, lápiz escribe');
+  toast(state.palmOnly ? 'Solo lápiz: 2 dedos mueven o hacen zoom' : '1 dedo desplaza, 2 dedos hacen zoom');
 });
 $('btn-export').addEventListener('click', downloadPdf);
 $('btn-sync-now').addEventListener('click', async () => { if (!currentUser) return loginWithGoogle(); const n = getNote(); if (n) await syncNoteToCloud(n, false); });
