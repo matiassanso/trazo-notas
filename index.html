@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#07080A" />
 <title>Trazo by Membrillo Studio</title>
 <link rel="manifest" href="./manifest.json" />
@@ -630,7 +630,7 @@ async function handlePdfUpload(file) {
   } catch (err) { console.error(err); toast('Error al leer el PDF. Verificá que no tenga contraseña.'); }
 }
 
-/* ===== Render de páginas (sin pantalla negra) ===== */
+/* ===== Render de páginas ===== */
 let renderId = 0, observer = null;
 const pageSize = (p) => (p && p.pdfWidth && p.pdfHeight) ? { width: p.pdfWidth, height: p.pdfHeight } : (p && p.orientation === 'landscape') ? { width: A4_H, height: A4_W } : { width: A4_W, height: A4_H };
 
@@ -735,58 +735,44 @@ el.scroll.addEventListener('scroll', () => {
   for (const v of state.views) if (v.stage.offsetTop <= mid && v.stage.offsetTop + v.stage.offsetHeight >= mid) { if (state.page !== v.index) { state.page = v.index; updatePageIndicator(); } break; }
 }, { passive: true });
 
-/* Zoom y desplazamiento con 2 dedos (Android + iPad/Safari + Ctrl+rueda) */
-let zoomTimer = null, pendingZoom = 1, twoFingerActive = false;
+/* Zoom únicamente por botones (+/-) y desplazamiento con 2 dedos (sin zoom con los dedos) */
+let twoFingerActive = false, mid2 = null;
 async function setZoom(z) {
   state.zoom = Math.min(2.2, Math.max(.6, +z.toFixed(2)));
   el.zoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
   el.pages.style.transform = '';
   await renderAllPages();
 }
-let mid2 = null, dist2 = 0, pinchScale = 1, pinching = false;
 el.scroll.addEventListener('touchstart', (e) => {
   if (e.touches.length >= 2) {
     twoFingerActive = true;
     const t0 = e.touches[0], t1 = e.touches[1];
     mid2 = { x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
-    dist2 = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
-    pinchScale = 1; pinching = false;
   }
 }, { passive: true });
 el.scroll.addEventListener('touchmove', (e) => {
   if (e.touches.length >= 2 && mid2) {
+    e.preventDefault();
     const t0 = e.touches[0], t1 = e.touches[1];
     const x = (t0.clientX + t1.clientX) / 2, y = (t0.clientY + t1.clientY) / 2;
-    const d = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
-    if (dist2 > 10 && Math.abs(d - dist2) > 12) {
-      pinching = true; e.preventDefault();
-      pinchScale = Math.min(2.4, Math.max(.45, d / dist2));
-      el.pages.style.transform = `scale(${pinchScale})`;
-    } else if (!pinching) {
-      e.preventDefault();
-      el.scroll.scrollLeft -= x - mid2.x; el.scroll.scrollTop -= y - mid2.y;
-    }
+    el.scroll.scrollLeft -= x - mid2.x;
+    el.scroll.scrollTop -= y - mid2.y;
     mid2 = { x, y };
   }
 }, { passive: false });
 el.scroll.addEventListener('touchend', (e) => {
   if (e.touches.length < 2) {
-    if (pinching && Math.abs(pinchScale - 1) > .04) setZoom(state.zoom * pinchScale);
-    else el.pages.style.transform = '';
-    mid2 = null; dist2 = 0; pinchScale = 1; pinching = false;
+    mid2 = null;
     if (e.touches.length === 0) twoFingerActive = false;
   }
 });
-el.scroll.addEventListener('wheel', (e) => {
-  if (!e.ctrlKey) return;
-  e.preventDefault(); pendingZoom *= e.deltaY < 0 ? 1.06 : .94;
-  el.pages.style.transform = `scale(${pendingZoom})`;
-  clearTimeout(zoomTimer); zoomTimer = setTimeout(() => { const z = state.zoom * pendingZoom; pendingZoom = 1; setZoom(z); }, 160);
-}, { passive: false });
-let gScale = 1;
-el.scroll.addEventListener('gesturestart', (e) => { e.preventDefault(); gScale = 1; });
-el.scroll.addEventListener('gesturechange', (e) => { e.preventDefault(); gScale = e.scale; el.pages.style.transform = `scale(${gScale})`; });
-el.scroll.addEventListener('gestureend', (e) => { e.preventDefault(); const z = state.zoom * gScale; gScale = 1; setZoom(z); });
+el.scroll.addEventListener('touchcancel', () => {
+  mid2 = null;
+  twoFingerActive = false;
+});
+el.scroll.addEventListener('gesturestart', (e) => e.preventDefault());
+el.scroll.addEventListener('gesturechange', (e) => e.preventDefault());
+el.scroll.addEventListener('gestureend', (e) => e.preventDefault());
 
 /* ===== Motor de dibujo (polígono de tinta rápido) ===== */
 const isHL = (t) => t === 'highlighter-free' || t === 'highlighter-straight';
@@ -1082,7 +1068,7 @@ $('btn-stab').addEventListener('click', (e) => {
 $('btn-palm').addEventListener('click', (e) => {
   state.palmOnly = !state.palmOnly; e.currentTarget.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
   e.currentTarget.classList.toggle('active', state.palmOnly); el.scroll.classList.toggle('palm-only', state.palmOnly);
-  toast(state.palmOnly ? 'Solo lápiz: 2 dedos mueven o hacen zoom' : 'Dedo o lápiz escriben · 2 dedos mueven/zoom');
+  toast(state.palmOnly ? 'Solo lápiz: 2 dedos desplazan la hoja' : 'Dedo o lápiz escriben · 2 dedos desplazan');
 });
 $('btn-export').addEventListener('click', downloadPdf);
 $('btn-sync-now').addEventListener('click', async () => { if (!currentUser) return loginWithGoogle(); const n = getNote(); if (n) await syncNoteToCloud(n, false); });
