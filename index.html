@@ -1159,3 +1159,35 @@ async function parsePdf(dataUrl) {
       const clean = att['trazo-original.pdf'] ? await bytesToDataUrl(att['trazo-original.pdf'].content) : null;
       await pdf.destroy();
       return { pages: Array.isArray(meta.pages) && meta.pages.length ? meta.pages : [blankPage()], pdfDataUrl: clean, paperTemplate: meta.
+      (async () => {
+  try { await loadAllFoldersFromDb(); } catch (e) { console.warn('Carpetas locales no disponibles:', e); }
+  try { await loadAllNotesFromDb(); } catch (e) { console.error('Notas locales no disponibles:', e); toast('No se pudo abrir la base local; intentando nube…', 5000); }
+  renderFolders();
+  renderGrid();
+  onAuthStateChanged(auth, async (user) => {
+    currentUser = user; cloudReady = false; updateAuthUi(user);
+    if (user) {
+      await processPendingFolderDeletes().catch(() => {});
+      await processPendingDeletes().catch(() => {});
+      try {
+        const fSnap = await getDocs(collection(fsDb, 'users', user.uid, 'folders'));
+        await applyRemoteFolders(fSnap.docs);
+      } catch (e) { console.warn('Error en carga inicial de carpetas:', e); }
+      try {
+        const nSnap = await getDocs(collection(fsDb, 'users', user.uid, 'notes'));
+        await applyRemoteDocs(user.uid, nSnap.docs);
+      } catch (e) {
+        console.error('Error en carga inicial de notas:', e);
+        toast(`Error leyendo notas de la nube (${e?.code || 'error'})`, 6000);
+      }
+      cloudReady = true;
+      startFoldersListener(user.uid);
+      startCloudListener(user.uid);
+      for (const f of [...state.folders]) if (f.dirty || !f.cloudSynced) syncFolderToCloud(f);
+      for (const n of [...state.notes]) if (n.dirty || !n.cloudSynced) syncNoteToCloud(n, true);
+    } else {
+      if (unsubscribeCloud) { unsubscribeCloud(); unsubscribeCloud = null; }
+      if (unsubscribeFolders) { unsubscribeFolders(); unsubscribeFolders = null; }
+    }
+  });
+})();
