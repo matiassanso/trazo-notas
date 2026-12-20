@@ -77,32 +77,96 @@
     </div>
   </section>
 
+  <!-- Menú contextual (⋮) compartido para tarjetas de notas -->
+  <div id="card-menu" class="pop-menu hidden" popover="auto" role="menu" aria-label="Acciones de la nota"></div>
+
   <section id="editor-view" class="hidden">
     <header class="topbar">
-      <div class="group">
-        <button id="btn-back" class="btn" type="button">← Notas</button>
+      <div class="topbar-left">
+        <button id="btn-back" class="btn btn-compact" type="button" aria-label="Volver a notas">
+          <span aria-hidden="true">←</span><span class="hide-sm"> Notas</span>
+        </button>
         <input id="title-input" class="title-input" type="text" placeholder="Título de la nota" aria-label="Título" />
-        <span id="sync-pill" class="pill">Solo local</span>
+        <span id="sync-pill" class="pill hide-xs">Solo local</span>
       </div>
-      <div class="group">
-        <button id="btn-pages-drawer" class="btn" type="button" title="Ver y organizar páginas">▦ Páginas</button>
-        <button id="btn-add-page" class="btn" type="button" title="Insertar hoja después de la actual">+ Pág.</button>
-        <button id="btn-del-page" class="btn btn-bad" type="button">− Pág.</button>
-        <button id="btn-focus" class="btn" type="button" aria-pressed="false" title="Modo enfoque (atajo: F)">⛶</button>
-        <button id="btn-export" class="btn" type="button">Descargar PDF</button>
-        <button id="btn-sync-now" class="btn btn-ok" type="button">↻ Guardar nube</button>
+
+      <div class="topbar-right">
+        <button id="btn-undo" class="btn btn-icon" type="button" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled>↶</button>
+        <button id="btn-redo" class="btn btn-icon" type="button" title="Rehacer (Ctrl+Shift+Z)" aria-label="Rehacer" disabled>↷</button>
+        <button id="btn-pages-drawer" class="btn btn-compact" type="button" title="Ver y organizar páginas" aria-label="Páginas">
+          <span aria-hidden="true">▦</span><span class="hide-sm"> Páginas</span>
+        </button>
+        <button
+          id="btn-editor-more"
+          class="btn btn-icon"
+          type="button"
+          title="Más opciones"
+          aria-label="Más opciones"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          popovertarget="editor-more-menu"
+        >⋮</button>
       </div>
     </header>
+
+    <!-- Menú desplegable (⋮) del editor para ahorrar espacio en teléfono y tablet -->
+    <div id="editor-more-menu" class="editor-menu" popover="auto" role="menu" aria-label="Opciones del documento">
+      <div class="editor-menu-section">
+        <span class="editor-menu-label">Páginas y vista</span>
+        <div class="editor-menu-row">
+          <button id="btn-add-page" class="btn btn-sm" type="button">+ Insertar pág.</button>
+          <button id="btn-del-page" class="btn btn-sm btn-bad" type="button">− Borrar pág.</button>
+        </div>
+        <div class="editor-menu-row">
+          <button id="btn-zoom-out" class="btn btn-sm" type="button" aria-label="Alejar">Zoom −</button>
+          <button id="btn-zoom-reset" class="btn btn-sm" type="button" title="Restablecer zoom">100%</button>
+          <button id="btn-zoom-in" class="btn btn-sm" type="button" aria-label="Acercar">Zoom +</button>
+        </div>
+        <button id="btn-focus" class="btn btn-sm menu-full" type="button" aria-pressed="false" title="Atajo: F">⛶ Modo enfoque</button>
+      </div>
+
+      <div class="editor-menu-section">
+        <span class="editor-menu-label">Papel y carpeta</span>
+        <label class="editor-menu-field">
+          <span>Papel</span>
+          <select id="select-paper" class="tool-select" aria-label="Papel">
+            <option value="plain">Liso</option>
+            <option value="lined">Rayado</option>
+            <option value="grid">Cuadriculado</option>
+            <option value="dots">Puntos</option>
+          </select>
+        </label>
+        <label class="editor-menu-field">
+          <span>Carpeta</span>
+          <select id="editor-folder" class="tool-select" aria-label="Carpeta de la nota"></select>
+        </label>
+      </div>
+
+      <div class="editor-menu-section">
+        <span class="editor-menu-label">Escritura</span>
+        <button id="btn-stab" class="tool-btn active menu-full" type="button" aria-pressed="true">Letra fluida: ON</button>
+        <button id="btn-shape" class="tool-btn active menu-full" type="button" aria-pressed="true" title="Mantené quieto el trazo al final para formar líneas, círculos, rectángulos o triángulos">Formas: ON</button>
+        <button id="btn-palm" class="tool-btn menu-full" type="button" aria-pressed="false">Solo lápiz: OFF</button>
+      </div>
+
+      <div class="editor-menu-section">
+        <span class="editor-menu-label">Exportar y nube</span>
+        <button id="btn-export" class="btn btn-sm menu-full" type="button">Descargar PDF</button>
+        <button id="btn-sync-now" class="btn btn-sm btn-ok menu-full" type="button">↻ Guardar en la nube</button>
+      </div>
+    </div>
 
     <div class="toolbar">
       <div class="group" role="toolbar" aria-label="Herramientas">
         <button class="tool-btn" data-tool="pen-pressure" title="Atajo: 1" type="button" aria-pressed="false">Pluma</button>
         <button class="tool-btn" data-tool="pen-uniform" title="Atajo: 2" type="button" aria-pressed="false">Bolígrafo</button>
-        <button class="tool-btn" data-tool="highlighter-free" title="Atajo: 3" type="button" aria-pressed="false">Resalt. libre</button>
-        <button class="tool-btn" data-tool="highlighter-straight" title="Atajo: 4" type="button" aria-pressed="false">Resalt. recto</button>
-        <button class="tool-btn" data-tool="eraser" title="Atajo: 5" type="button" aria-pressed="false">Goma</button>
-        <button class="tool-btn" data-tool="lasso" title="Seleccionar, mover, duplicar o recolorear (Atajo: 6)" type="button" aria-pressed="false">Lazo</button>
-        <button class="tool-btn active" data-tool="pan" title="Mover con 1 dedo (Atajo: 7)" type="button" aria-pressed="true">Mano</button>
+        <button class="tool-btn" data-tool="pen-straight" title="Bolígrafo de líneas rectas (Atajo: 3)" type="button" aria-pressed="false">Boli recto</button>
+        <button class="tool-btn" data-tool="highlighter-free" title="Atajo: 4" type="button" aria-pressed="false">Resalt. libre</button>
+        <button class="tool-btn" data-tool="highlighter-straight" title="Atajo: 5" type="button" aria-pressed="false">Resalt. recto</button>
+        <button class="tool-btn" data-tool="eraser" title="Atajo: 6" type="button" aria-pressed="false">Goma</button>
+        <button class="tool-btn" data-tool="lasso" title="Seleccionar, mover, duplicar o recolorear (Atajo: 7)" type="button" aria-pressed="false">Lazo</button>
+        <button id="btn-ruler" class="tool-btn" type="button" aria-pressed="false" title="Mostrar u ocultar regla (Atajo: R)">Regla</button>
+        <button class="tool-btn active" data-tool="pan" title="Mover con 1 dedo (Atajo: 8)" type="button" aria-pressed="true">Mano</button>
       </div>
 
       <div class="group" aria-label="Colores">
@@ -127,24 +191,6 @@
           <option value="1">Medio</option>
           <option value="1.45">Grueso</option>
         </select>
-
-        <select id="select-paper" class="tool-select" aria-label="Papel">
-          <option value="plain">Liso</option>
-          <option value="lined">Rayado</option>
-          <option value="grid">Cuadriculado</option>
-          <option value="dots">Puntos</option>
-        </select>
-
-        <select id="editor-folder" class="tool-select" aria-label="Carpeta de la nota"></select>
-
-        <button id="btn-undo" class="tool-btn" type="button" title="Ctrl+Z" disabled>Deshacer</button>
-        <button id="btn-redo" class="tool-btn" type="button" title="Ctrl+Shift+Z" disabled>Rehacer</button>
-        <button id="btn-stab" class="tool-btn active" type="button" aria-pressed="true">Letra fluida: ON</button>
-        <button id="btn-shape" class="tool-btn active" type="button" aria-pressed="true" title="Mantené quieto el trazo al final para formar líneas, círculos, rectángulos o triángulos">Formas: ON</button>
-        <button id="btn-palm" class="tool-btn" type="button" aria-pressed="false">Solo lápiz: OFF</button>
-        <button id="btn-zoom-out" class="tool-btn" type="button" aria-label="Alejar">-</button>
-        <button id="btn-zoom-reset" class="tool-btn" type="button" title="Restablecer zoom">100%</button>
-        <button id="btn-zoom-in" class="tool-btn" type="button" aria-label="Acercar">+</button>
 
         <div class="page-nav">
           <button id="btn-prev" class="tool-btn" type="button" aria-label="Página anterior">‹</button>

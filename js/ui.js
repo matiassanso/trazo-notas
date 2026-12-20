@@ -289,35 +289,19 @@ function createNoteCard(note, folderMap) {
   const rightActions = document.createElement('div');
   rightActions.className = 'card-foot-right';
 
-  const dupBtn = document.createElement('button');
-  dupBtn.type = 'button';
-  dupBtn.className = 'btn btn-sm';
-  dupBtn.title = 'Duplicar nota';
-  dupBtn.textContent = 'Duplicar';
-  dupBtn.addEventListener('click', (event) => {
+  const moreBtn = document.createElement('button');
+  moreBtn.type = 'button';
+  moreBtn.className = 'btn btn-sm card-more-btn';
+  moreBtn.setAttribute('aria-label', `Más acciones para ${note.title || 'nota'}`);
+  moreBtn.setAttribute('aria-haspopup', 'menu');
+  moreBtn.title = 'Más acciones';
+  moreBtn.textContent = '⋮';
+  moreBtn.addEventListener('click', (event) => {
     event.stopPropagation();
-    duplicateNote(note.id);
+    openCardMenu(note, moreBtn);
   });
 
-  const moveBtn = document.createElement('button');
-  moveBtn.type = 'button';
-  moveBtn.className = 'btn btn-sm';
-  moveBtn.textContent = 'Mover';
-  moveBtn.addEventListener('click', (event) => {
-    event.stopPropagation();
-    openMoveModal([note.id]);
-  });
-
-  const delBtn = document.createElement('button');
-  delBtn.type = 'button';
-  delBtn.className = 'btn btn-sm btn-bad';
-  delBtn.textContent = 'Borrar';
-  delBtn.addEventListener('click', (event) => {
-    event.stopPropagation();
-    deleteNotesBulk([note.id]);
-  });
-
-  rightActions.append(dupBtn, moveBtn, delBtn);
+  rightActions.append(moreBtn);
   foot.append(openBtn, rightActions);
   card.append(top, foot);
   return card;
@@ -481,8 +465,85 @@ function attachClosedByFallback() {
   }
 }
 
+/* ===== Menú contextual (⋮) de tarjeta de nota ===== */
+
+let cardMenuNoteId = null;
+
+export function closeCardMenu() {
+  const menu = el.cardMenu;
+  if (!menu) return;
+  if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) {
+    menu.hidePopover();
+  } else {
+    menu.classList.add('hidden');
+  }
+  cardMenuNoteId = null;
+}
+
+function openCardMenu(note, triggerBtn) {
+  const menu = el.cardMenu;
+  if (!menu) return;
+
+  const isSame =
+    cardMenuNoteId === note.id &&
+    ((typeof menu.matches === 'function' && menu.matches(':popover-open')) || !menu.classList.contains('hidden'));
+  if (isSame) {
+    closeCardMenu();
+    return;
+  }
+
+  cardMenuNoteId = note.id;
+
+  const makeItem = (label, onClick, extraClass = '') => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `menu-item${extraClass ? ` ${extraClass}` : ''}`;
+    btn.setAttribute('role', 'menuitem');
+    btn.textContent = label;
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      closeCardMenu();
+      onClick();
+    });
+    return btn;
+  };
+
+  menu.replaceChildren(
+    makeItem(note.pinned ? 'Desfijar nota' : 'Fijar arriba', () => togglePinNote(note.id)),
+    makeItem('Duplicar', () => duplicateNote(note.id)),
+    makeItem('Mover a carpeta', () => openMoveModal([note.id])),
+    makeItem('Borrar', () => deleteNotesBulk([note.id]), 'menu-item-bad'),
+  );
+
+  if (typeof menu.showPopover === 'function') {
+    menu.classList.remove('hidden');
+    if (!menu.matches(':popover-open')) menu.showPopover();
+  } else {
+    menu.classList.remove('hidden');
+  }
+
+  const triggerRect = triggerBtn.getBoundingClientRect();
+  const menuRect = menu.getBoundingClientRect();
+  const left = Math.max(8, Math.min(triggerRect.right - menuRect.width, window.innerWidth - menuRect.width - 8));
+  const fitsBelow = triggerRect.bottom + menuRect.height + 8 <= window.innerHeight;
+  const top = fitsBelow
+    ? triggerRect.bottom + 6
+    : Math.max(8, triggerRect.top - menuRect.height - 6);
+
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+}
+
 export function initModals() {
   attachClosedByFallback();
+
+  if (el.cardMenu && typeof el.cardMenu.showPopover !== 'function') {
+    document.addEventListener('click', (event) => {
+      if (!el.cardMenu.classList.contains('hidden') && !el.cardMenu.contains(event.target)) {
+        closeCardMenu();
+      }
+    });
+  }
 
   $('folder-modal-cancel').addEventListener('click', closeModals);
   el.folderModalForm.addEventListener('submit', async (event) => {

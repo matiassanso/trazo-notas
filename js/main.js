@@ -40,6 +40,7 @@ import {
 import { configurePagesDrawer, initPagesDrawer } from './pages-drawer.js';
 import { downloadPdf } from './pdf.js';
 import { getPresetForTool, loadPrefs, savePrefs, updateToolPreset } from './prefs.js';
+import { hideRuler, isRulerVisible, onRulerToggle, toggleRuler } from './ruler.js';
 import {
   getFilteredNotes,
   getFolder,
@@ -126,6 +127,67 @@ onHistoryChange(({ canUndo, canRedo }) => {
   el.redoBtn.disabled = !canRedo;
 });
 
+onRulerToggle((visible) => {
+  el.rulerBtn.classList.toggle('active', visible);
+  el.rulerBtn.setAttribute('aria-pressed', String(visible));
+});
+
+/* ===== Menú (⋮) del editor con posicionamiento seguro ===== */
+
+function closeEditorMenu() {
+  const menu = el.editorMoreMenu;
+  if (!menu) return;
+  if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) {
+    menu.hidePopover();
+  } else {
+    menu.classList.remove('open-fallback');
+    el.editorMoreBtn.setAttribute('aria-expanded', 'false');
+  }
+}
+
+function positionEditorMenu() {
+  const menu = el.editorMoreMenu;
+  const trigger = el.editorMoreBtn;
+  if (!menu || !trigger) return;
+  const t = trigger.getBoundingClientRect();
+  const m = menu.getBoundingClientRect();
+  const left = Math.max(8, Math.min(t.right - m.width, window.innerWidth - m.width - 8));
+  const below = t.bottom + m.height + 8 <= window.innerHeight;
+  const top = below ? t.bottom + 6 : Math.max(8, t.top - m.height - 6);
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(top)}px`;
+}
+
+function initEditorOverflowMenu() {
+  const menu = el.editorMoreMenu;
+  const trigger = el.editorMoreBtn;
+  if (!menu || !trigger) return;
+
+  if (typeof menu.showPopover === 'function') {
+    menu.addEventListener('toggle', (event) => {
+      const isOpen = event.newState === 'open';
+      trigger.setAttribute('aria-expanded', String(isOpen));
+      if (isOpen && !CSS.supports('position-area', 'block-end')) {
+        positionEditorMenu();
+      }
+    });
+  } else {
+    trigger.removeAttribute('popovertarget');
+    trigger.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const willOpen = !menu.classList.contains('open-fallback');
+      menu.classList.toggle('open-fallback', willOpen);
+      trigger.setAttribute('aria-expanded', String(willOpen));
+      if (willOpen) positionEditorMenu();
+    });
+    document.addEventListener('click', (event) => {
+      if (menu.classList.contains('open-fallback') && !menu.contains(event.target) && event.target !== trigger) {
+        closeEditorMenu();
+      }
+    });
+  }
+}
+
 /* ===== Sincronización visual de herramientas y presets ===== */
 
 function syncColorUi(color) {
@@ -167,6 +229,7 @@ function selectTool(toolName, { persist = true } = {}) {
   if (
     toolName === 'pen-pressure' ||
     toolName === 'pen-uniform' ||
+    toolName === 'pen-straight' ||
     toolName === 'highlighter-free' ||
     toolName === 'highlighter-straight'
   ) {
@@ -265,9 +328,24 @@ function bindHomeEvents() {
 /* ===== Eventos del editor ===== */
 
 function bindEditorEvents() {
-  $('btn-back').addEventListener('click', closeEditor);
-  el.focusBtn.addEventListener('click', () => toggleFocusMode());
+  $('btn-back').addEventListener('click', () => {
+    closeEditorMenu();
+    closeEditor();
+  });
+
+  el.focusBtn.addEventListener('click', () => {
+    closeEditorMenu();
+    toggleFocusMode();
+  });
   el.focusExitBtn.addEventListener('click', () => toggleFocusMode(false));
+
+  el.rulerBtn.addEventListener('click', () => {
+    toggleRuler();
+    if (isRulerVisible()) {
+      if (state.tool === 'pan') selectTool('pen-uniform', { persist: false });
+      toast('Regla activa: trazá junto al borde o arrastrá los extremos para girar', 2600);
+    }
+  });
 
   el.title.addEventListener('input', () => {
     const note = getNote();
@@ -299,8 +377,15 @@ function bindEditorEvents() {
     toast(note.folderId ? `Guardada en "${getFolder(note.folderId)?.name || 'carpeta'}"` : 'Movida a Sin carpeta');
   });
 
-  $('btn-add-page').addEventListener('click', addPage);
-  $('btn-del-page').addEventListener('click', deleteCurrentPage);
+  $('btn-add-page').addEventListener('click', async () => {
+    closeEditorMenu();
+    await addPage();
+  });
+  $('btn-del-page').addEventListener('click', async () => {
+    closeEditorMenu();
+    await deleteCurrentPage();
+  });
+
   $('btn-prev').addEventListener('click', () => {
     if (state.page > 0) goToPage(state.page - 1);
   });
@@ -382,8 +467,12 @@ function bindEditorEvents() {
     toast(state.palmOnly ? 'Solo lápiz: 2 dedos desplazan la hoja' : 'Dedo o lápiz escriben · 2 dedos desplazan');
   });
 
-  $('btn-export').addEventListener('click', downloadPdf);
+  $('btn-export').addEventListener('click', () => {
+    closeEditorMenu();
+    downloadPdf();
+  });
   $('btn-sync-now').addEventListener('click', async () => {
+    closeEditorMenu();
     if (!state.currentUser) {
       await loginWithGoogle();
       return;
@@ -400,14 +489,21 @@ function bindKeyboardShortcuts() {
     const activeTag = document.activeElement?.tagName || '';
     const isTyping = /INPUT|SELECT|TEXTAREA/.test(activeTag);
     const anyDialogOpen = Boolean(document.querySelector('dialog[open]'));
+    let anyPopoverOpen = false;
+    try {
+      anyPopoverOpen = Boolean(document.querySelector('[popover]:popover-open, .editor-menu.open-fallback'));
+    } catch {
+      anyPopoverOpen = Boolean(document.querySelector('.editor-menu.open-fallback'));
+    }
 
-    if (event.key === 'Escape' && !anyDialogOpen) {
+    if (event.key === 'Escape' && !anyDialogOpen && !anyPopoverOpen) {
       if (!el.home.classList.contains('hidden') && state.selectMode) {
         toggleSelectMode(false);
         return;
       }
       if (!el.editor.classList.contains('hidden')) {
         clearLassoSelection();
+        if (isRulerVisible()) hideRuler();
         if (state.focusMode) toggleFocusMode(false);
         return;
       }
@@ -449,7 +545,10 @@ function bindKeyboardShortcuts() {
     } else if (!mod && key === 'f') {
       event.preventDefault();
       toggleFocusMode();
-    } else if (!mod && /^[1-7]$/.test(event.key)) {
+    } else if (!mod && key === 'r') {
+      event.preventDefault();
+      el.rulerBtn.click();
+    } else if (!mod && /^[1-8]$/.test(event.key)) {
       const btn = document.querySelectorAll('.tool-btn[data-tool]')[Number(event.key) - 1];
       if (btn) btn.click();
     }
@@ -462,6 +561,7 @@ async function init() {
   applyInitialPreferences();
   initAutoFlush();
   initEditorGestures();
+  initEditorOverflowMenu();
   initModals();
   initPagesDrawer();
   initHomeDropzone((pdfFile) => handlePdfUpload(pdfFile, openNote));
