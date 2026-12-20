@@ -3,6 +3,7 @@ import { attachDrawing, clearActive, drawPaper, redrawStrokes } from './drawing.
 import { clearNoteHistory, pushAction, refreshHistoryUi } from './history.js';
 import { clearLassoSelection } from './lasso.js';
 import { loadPdfDoc } from './pdf.js';
+import { hideRuler } from './ruler.js';
 import { getNote, getNoteById, state } from './state.js';
 import { flushSaves } from './storage.js';
 import { blankPage, dataUrlToBytes, pageSize } from './utils.js';
@@ -275,6 +276,7 @@ export async function openNote(noteId) {
 
 export async function closeEditor() {
   clearLassoSelection();
+  hideRuler();
   toggleFocusMode(false);
   flushSaves();
   ++renderId;

@@ -58,7 +58,7 @@ export function updateToolPreset(tool, patch) {
       ...(patch.color !== undefined ? { hlColor: patch.color } : {}),
       ...(patch.widthScale !== undefined ? { hlWidth: patch.widthScale } : {}),
     });
-  } else if (tool === 'pen-pressure' || tool === 'pen-uniform') {
+  } else if (tool === 'pen-pressure' || tool === 'pen-uniform' || tool === 'pen-straight') {
     savePrefs({
       ...(patch.color !== undefined ? { penColor: patch.color } : {}),
       ...(patch.widthScale !== undefined ? { penWidth: patch.widthScale } : {}),

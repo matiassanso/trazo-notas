@@ -9,6 +9,7 @@ import {
   selectStrokesInPolygon,
   translateActiveSelection,
 } from './lasso.js';
+import { detectRulerEdge, snapClientPointToRuler } from './ruler.js';
 import { recognizeShape } from './shapes.js';
 import { getNote, state } from './state.js';
 import { isHighlighterTool } from './utils.js';
@@ -17,6 +18,27 @@ const ERASER_HIT_THRESHOLD = 0.022;
 const HOLD_SHAPE_DELAY_MS = 450;
 const HOLD_SHAPE_MAX_DRIFT = 0.014;
 const bbCache = new WeakMap();
+
+function isStraightPen(tool) {
+  return tool === 'pen-straight';
+}
+
+function snapStraightEndpoints(p0, p1, width, height) {
+  const x0 = p0.x * width;
+  const y0 = p0.y * height;
+  const x1 = p1.x * width;
+  const y1 = p1.y * height;
+  const dx = Math.abs(x1 - x0);
+  const dy = Math.abs(y1 - y0);
+
+  if (dy < Math.max(10, height * 0.012) && dx > 14) {
+    return { x0, y0, x1, y1: y0 };
+  }
+  if (dx < Math.max(10, width * 0.012) && dy > 14) {
+    return { x0, y0, x1: x0, y1 };
+  }
+  return { x0, y0, x1, y1 };
+}
 
 export function invalidateStrokeBounds(stroke) {
   bbCache.delete(stroke);
@@ -246,6 +268,13 @@ export function drawStroke(ctx, stroke, width, height) {
     ctx.beginPath();
     ctx.arc(pts[0].x * width, pts[0].y * height, radius, 0, Math.PI * 2);
     ctx.fill();
+  } else if (isStraightPen(stroke.tool)) {
+    const { x0, y0, x1, y1 } = snapStraightEndpoints(pts[0], pts[pts.length - 1], width, height);
+    ctx.lineWidth = penWidth('pen-uniform', width, 0.55, widthScale);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
   } else if (stroke.tool === 'pen-uniform' && !state.stabilizer) {
     ctx.lineWidth = penWidth('pen-uniform', width, 0.55, widthScale);
     ctx.beginPath();
@@ -354,7 +383,7 @@ function strokeHit(stroke, point, threshold) {
     return Math.hypot(pts[0].x - point.x, pts[0].y - point.y) < threshold;
   }
 
-  if (stroke.tool === 'highlighter-straight') {
+  if (stroke.tool === 'highlighter-straight' || isStraightPen(stroke.tool)) {
     const a = pts[0];
     const b = pts[pts.length - 1];
     return distToSegment(point.x, point.y, a.x, a.y, b.x, b.y) < threshold;
@@ -411,6 +440,9 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
   let holdAnchor = null;
   let snappedShape = false;
 
+  // Ruler magnetic edge lock
+  let lockedRulerEdge = null;
+
   // rAF preview throttling
   let previewRaf = null;
 
@@ -424,11 +456,18 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
   const activeTouches = new Set();
   const canvas = view.activeC;
 
-  const normalizeEvent = (event, bounds) => ({
-    x: Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)),
-    y: Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height)),
-    pressure: event.pointerType === 'pen' ? (event.pressure > 0 ? event.pressure : 0.5) : 0.5,
+  const normalizeClient = (clientX, clientY, pointerType, pressure, bounds) => ({
+    x: Math.min(1, Math.max(0, (clientX - bounds.left) / bounds.width)),
+    y: Math.min(1, Math.max(0, (clientY - bounds.top) / bounds.height)),
+    pressure: pointerType === 'pen' ? (pressure > 0 ? pressure : 0.5) : 0.5,
   });
+
+  const normalizeEvent = (event, bounds, edge = null) => {
+    const pos = edge
+      ? snapClientPointToRuler(event.clientX, event.clientY, edge)
+      : { clientX: event.clientX, clientY: event.clientY };
+    return normalizeClient(pos.clientX, pos.clientY, event.pointerType, event.pressure, bounds);
+  };
 
   function clearHoldTimer() {
     if (holdTimer !== null) {
@@ -439,7 +478,16 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
 
   function scheduleHoldShapeCheck(pt) {
     clearHoldTimer();
-    if (!state.autoShape || !curStroke || isHighlighterTool(curStroke.tool) || snappedShape) return;
+    if (
+      !state.autoShape ||
+      !curStroke ||
+      isHighlighterTool(curStroke.tool) ||
+      isStraightPen(curStroke.tool) ||
+      lockedRulerEdge ||
+      snappedShape
+    ) {
+      return;
+    }
     holdAnchor = { x: pt.x, y: pt.y };
     holdTimer = setTimeout(() => {
       holdTimer = null;
@@ -477,6 +525,7 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
     curStroke = null;
     snappedShape = false;
     holdAnchor = null;
+    lockedRulerEdge = null;
     rect = null;
     eraseAction = null;
     lassoMode = null;
@@ -515,10 +564,10 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
     }
 
     rect = canvas.getBoundingClientRect();
-    const pt = normalizeEvent(event, rect);
     drawing = true;
 
     if (state.tool === 'lasso') {
+      const pt = normalizeEvent(event, rect);
       if (isPointInLassoBounds(view, pt)) {
         lassoMode = 'drag';
         dragLastPt = pt;
@@ -534,14 +583,18 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
 
     clearLassoSelection();
     lastTime = event.timeStamp || performance.now();
-    smoothP = softPressure(pt.pressure);
-    pt.pressure = smoothP;
 
     if (state.tool === 'eraser') {
+      const pt = normalizeEvent(event, rect);
       eraseAction = { page: view.index, ops: [] };
       eraseAtPoint(view, pt, eraseAction, onNoteDirty);
       return;
     }
+
+    lockedRulerEdge = detectRulerEdge(event.clientX, event.clientY);
+    const pt = normalizeEvent(event, rect, lockedRulerEdge);
+    smoothP = softPressure(pt.pressure);
+    pt.pressure = smoothP;
 
     snappedShape = false;
     curStroke = {
@@ -592,12 +645,28 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
     // Si ya encajó en forma geométrica, mantenerla limpia mientras siga sosteniendo
     if (snappedShape) return;
 
+    const straightPen = isStraightPen(state.tool);
+    if (straightPen) {
+      const endPt = normalizeEvent(event, bounds, lockedRulerEdge);
+      endPt.pressure = 0.55;
+      if (curStroke.points.length === 1) curStroke.points.push(endPt);
+      else curStroke.points[1] = endPt;
+
+      schedulePreview(() => {
+        if (!curStroke) return;
+        clearActive(view);
+        view.activeCtx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        drawStroke(view.activeCtx, curStroke, view.w, view.h);
+      });
+      return;
+    }
+
     const events = event.getCoalescedEvents ? event.getCoalescedEvents() : [event];
     const highlighter = isHighlighterTool(state.tool);
     let added = false;
 
     for (const ev of events) {
-      const raw = normalizeEvent(ev, bounds);
+      const raw = normalizeEvent(ev, bounds, lockedRulerEdge);
       const pts = curStroke.points;
       const last = pts[pts.length - 1];
       const dist = Math.hypot(raw.x - last.x, raw.y - last.y);
@@ -607,19 +676,21 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
       const dt = Math.max(4, now - lastTime);
       lastTime = now;
 
-      const alpha = !highlighter && state.stabilizer ? 0.62 : 1;
+      const alpha = !highlighter && !lockedRulerEdge && state.stabilizer ? 0.62 : 1;
       const x = last.x + (raw.x - last.x) * alpha;
       const y = last.y + (raw.y - last.y) * alpha;
       const velFactor = 1 - Math.min(1, (dist / dt) * 280) * 0.42;
 
-      smoothP = smoothP * 0.65 + softPressure(raw.pressure) * (state.stabilizer ? velFactor : 1) * 0.35;
+      smoothP = lockedRulerEdge
+        ? 0.55
+        : smoothP * 0.65 + softPressure(raw.pressure) * (state.stabilizer ? velFactor : 1) * 0.35;
       const nextPt = { x, y, pressure: smoothP };
       pts.push(nextPt);
       added = true;
 
       if (!highlighter) {
         drawIncremental(view, curStroke);
-        if (!holdAnchor || Math.hypot(x - holdAnchor.x, y - holdAnchor.y) > HOLD_SHAPE_MAX_DRIFT) {
+        if (!lockedRulerEdge && (!holdAnchor || Math.hypot(x - holdAnchor.x, y - holdAnchor.y) > HOLD_SHAPE_MAX_DRIFT)) {
           scheduleHoldShapeCheck(nextPt);
         }
       }
@@ -670,7 +741,21 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
       if (note && eraseAction) pushAction(note, eraseAction);
       eraseAction = null;
     } else if (curStroke && curStroke.points.length > 0 && note) {
-      if (state.stabilizer && !snappedShape) beautifyStroke(curStroke);
+      if (isStraightPen(curStroke.tool) && curStroke.points.length >= 2) {
+        const { x0, y0, x1, y1 } = snapStraightEndpoints(
+          curStroke.points[0],
+          curStroke.points[curStroke.points.length - 1],
+          view.w,
+          view.h,
+        );
+        curStroke.points = [
+          { x: x0 / view.w, y: y0 / view.h, pressure: 0.55 },
+          { x: x1 / view.w, y: y1 / view.h, pressure: 0.55 },
+        ];
+      } else if (state.stabilizer && !snappedShape && !lockedRulerEdge) {
+        beautifyStroke(curStroke);
+      }
+
       const pageData = note.pages[view.index];
       pageData.strokes.push(curStroke);
       pushAction(note, { page: view.index, ops: [{ t: 'a', s: curStroke }] });
@@ -681,6 +766,7 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
     curStroke = null;
     snappedShape = false;
     holdAnchor = null;
+    lockedRulerEdge = null;
     clearActive(view);
   }
 
