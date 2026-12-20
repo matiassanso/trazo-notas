@@ -6,7 +6,7 @@ export const state = {
   selectedIds: new Set(),
   currentNoteId: null,
   page: 0,
-  tool: 'pen-uniform',
+  tool: 'pan',
   color: '#1C1B19',
   widthScale: 0.55,
   zoom: 1,

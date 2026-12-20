@@ -9,7 +9,6 @@ import { blankPage, dataUrlToBytes, pageSize } from './utils.js';
 
 let renderId = 0;
 let observer = null;
-let wheelZoomTimer = null;
 
 let editorHooks = {
   waitAuthReady: async () => {},
@@ -459,7 +458,7 @@ export async function deleteCurrentPage() {
   await renderAllPages();
 }
 
-export function initEditorGestures({ onUndo, onRedo } = {}) {
+export function initEditorGestures() {
   el.scroll.addEventListener(
     'scroll',
     () => {
@@ -478,47 +477,16 @@ export function initEditorGestures({ onUndo, onRedo } = {}) {
     { passive: true },
   );
 
-  /* Zoom rápido con Ctrl/Cmd + Rueda en escritorio */
-  el.scroll.addEventListener(
-    'wheel',
-    (event) => {
-      if (!event.ctrlKey && !event.metaKey) return;
-      event.preventDefault();
-      const delta = event.deltaY < 0 ? 0.12 : -0.12;
-      const nextZoom = Math.min(2.2, Math.max(0.6, +(state.zoom + delta).toFixed(2)));
-      if (nextZoom === state.zoom) return;
-      state.zoom = nextZoom;
-      el.zoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
-      clearTimeout(wheelZoomTimer);
-      wheelZoomTimer = setTimeout(() => {
-        renderAllPages();
-      }, 120);
-    },
-    { passive: false },
-  );
-
-  /* Desplazamiento con 2 dedos + toque rápido con 2/3 dedos para Deshacer/Rehacer (GoodNotes/Freenotes) */
+  /* Zoom únicamente por botones (+/-) y desplazamiento con 2 dedos */
   let midPoint = null;
-  let tapStartTime = 0;
-  let tapMaxFingers = 0;
-  let tapMoved = false;
-  let tapStartPos = null;
 
   el.scroll.addEventListener(
     'touchstart',
     (event) => {
-      const count = event.touches.length;
-      if (count >= 2) {
+      if (event.touches.length >= 2) {
         state.twoFingerActive = true;
         const [t0, t1] = event.touches;
         midPoint = { x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
-
-        if (tapMaxFingers === 0) {
-          tapStartTime = performance.now();
-          tapStartPos = { ...midPoint };
-          tapMoved = false;
-        }
-        tapMaxFingers = Math.max(tapMaxFingers, count);
       }
     },
     { passive: true },
@@ -532,9 +500,6 @@ export function initEditorGestures({ onUndo, onRedo } = {}) {
         const [t0, t1] = event.touches;
         const x = (t0.clientX + t1.clientX) / 2;
         const y = (t0.clientY + t1.clientY) / 2;
-        if (tapStartPos && Math.hypot(x - tapStartPos.x, y - tapStartPos.y) > 14) {
-          tapMoved = true;
-        }
         el.scroll.scrollLeft -= x - midPoint.x;
         el.scroll.scrollTop -= y - midPoint.y;
         midPoint = { x, y };
@@ -546,29 +511,13 @@ export function initEditorGestures({ onUndo, onRedo } = {}) {
   el.scroll.addEventListener('touchend', (event) => {
     if (event.touches.length < 2) {
       midPoint = null;
-    }
-    if (event.touches.length === 0) {
-      const elapsed = performance.now() - tapStartTime;
-      if (state.twoFingerActive && !tapMoved && elapsed < 260) {
-        if (tapMaxFingers === 2 && onUndo && onUndo()) {
-          toast('Deshacer', 1200);
-        } else if (tapMaxFingers >= 3 && onRedo && onRedo()) {
-          toast('Rehacer', 1200);
-        }
-      }
-      state.twoFingerActive = false;
-      tapMaxFingers = 0;
-      tapMoved = false;
-      tapStartPos = null;
+      if (event.touches.length === 0) state.twoFingerActive = false;
     }
   });
 
   el.scroll.addEventListener('touchcancel', () => {
     midPoint = null;
     state.twoFingerActive = false;
-    tapMaxFingers = 0;
-    tapMoved = false;
-    tapStartPos = null;
   });
 
   el.scroll.addEventListener('gesturestart', (event) => event.preventDefault());

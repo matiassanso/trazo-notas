@@ -200,7 +200,9 @@ function applyInitialPreferences() {
   el.palmBtn.setAttribute('aria-pressed', String(state.palmOnly));
   el.scroll.classList.toggle('palm-only', state.palmOnly);
 
-  selectTool(prefs.tool || 'pen-uniform', { persist: false });
+  syncColorUi(prefs.penColor);
+  syncWidthUi(prefs.penWidth);
+  selectTool('pan', { persist: false });
 }
 
 /* ===== Eventos de inicio y navegación ===== */
@@ -459,16 +461,7 @@ function bindKeyboardShortcuts() {
 async function init() {
   applyInitialPreferences();
   initAutoFlush();
-  initEditorGestures({
-    onUndo: () => {
-      clearLassoSelection();
-      return undo(historyCallbacks);
-    },
-    onRedo: () => {
-      clearLassoSelection();
-      return redo(historyCallbacks);
-    },
-  });
+  initEditorGestures();
   initModals();
   initPagesDrawer();
   initHomeDropzone((pdfFile) => handlePdfUpload(pdfFile, openNote));

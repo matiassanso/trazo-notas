@@ -97,12 +97,12 @@
     <div class="toolbar">
       <div class="group" role="toolbar" aria-label="Herramientas">
         <button class="tool-btn" data-tool="pen-pressure" title="Atajo: 1" type="button" aria-pressed="false">Pluma</button>
-        <button class="tool-btn active" data-tool="pen-uniform" title="Atajo: 2" type="button" aria-pressed="true">Bolígrafo</button>
+        <button class="tool-btn" data-tool="pen-uniform" title="Atajo: 2" type="button" aria-pressed="false">Bolígrafo</button>
         <button class="tool-btn" data-tool="highlighter-free" title="Atajo: 3" type="button" aria-pressed="false">Resalt. libre</button>
         <button class="tool-btn" data-tool="highlighter-straight" title="Atajo: 4" type="button" aria-pressed="false">Resalt. recto</button>
         <button class="tool-btn" data-tool="eraser" title="Atajo: 5" type="button" aria-pressed="false">Goma</button>
         <button class="tool-btn" data-tool="lasso" title="Seleccionar, mover, duplicar o recolorear (Atajo: 6)" type="button" aria-pressed="false">Lazo</button>
-        <button class="tool-btn" data-tool="pan" title="Mover con 1 dedo (Atajo: 7)" type="button" aria-pressed="false">Mano</button>
+        <button class="tool-btn active" data-tool="pan" title="Mover con 1 dedo (Atajo: 7)" type="button" aria-pressed="true">Mano</button>
       </div>
 
       <div class="group" aria-label="Colores">
@@ -137,8 +137,8 @@
 
         <select id="editor-folder" class="tool-select" aria-label="Carpeta de la nota"></select>
 
-        <button id="btn-undo" class="tool-btn" type="button" title="Ctrl+Z · Toque con 2 dedos" disabled>Deshacer</button>
-        <button id="btn-redo" class="tool-btn" type="button" title="Ctrl+Shift+Z · Toque con 3 dedos" disabled>Rehacer</button>
+        <button id="btn-undo" class="tool-btn" type="button" title="Ctrl+Z" disabled>Deshacer</button>
+        <button id="btn-redo" class="tool-btn" type="button" title="Ctrl+Shift+Z" disabled>Rehacer</button>
         <button id="btn-stab" class="tool-btn active" type="button" aria-pressed="true">Letra fluida: ON</button>
         <button id="btn-shape" class="tool-btn active" type="button" aria-pressed="true" title="Mantené quieto el trazo al final para formar líneas, círculos, rectángulos o triángulos">Formas: ON</button>
         <button id="btn-palm" class="tool-btn" type="button" aria-pressed="false">Solo lápiz: OFF</button>

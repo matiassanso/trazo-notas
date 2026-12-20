@@ -3,7 +3,7 @@ import { isHighlighterTool } from './utils.js';
 const PREFS_KEY = 'trazo_prefs_v1';
 
 const DEFAULT_PREFS = {
-  tool: 'pen-uniform',
+  tool: 'pan',
   penColor: '#1C1B19',
   penWidth: 0.55,
   hlColor: '#facc15',
