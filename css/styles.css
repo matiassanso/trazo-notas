@@ -1190,11 +1190,10 @@ dialog.pages-drawer::backdrop {
   background: var(--bad-soft);
 }
 
-#btn-editor-more {
-  anchor-name: --editor-more-btn;
-}
-
 .editor-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
   width: min(276px, calc(100vw - 16px));
   max-height: min(76vh, 520px);
   overflow-y: auto;
@@ -1217,24 +1216,6 @@ dialog.pages-drawer::backdrop {
 @supports not selector(:popover-open) {
   .editor-menu:not(.open-fallback) {
     display: none;
-  }
-}
-
-@supports (position-area: block-end) {
-  .editor-menu {
-    position-anchor: --editor-more-btn;
-    inset: auto;
-    margin: 6px 0 0;
-    position-area: block-end span-inline-start;
-    position-try-fallbacks: flip-block, flip-inline;
-  }
-}
-
-@supports not (position-area: block-end) {
-  .editor-menu {
-    position: fixed;
-    inset: auto;
-    margin: 0;
   }
 }
 
