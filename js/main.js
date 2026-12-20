@@ -167,9 +167,7 @@ function initEditorOverflowMenu() {
     menu.addEventListener('toggle', (event) => {
       const isOpen = event.newState === 'open';
       trigger.setAttribute('aria-expanded', String(isOpen));
-      if (isOpen && !CSS.supports('position-area', 'block-end')) {
-        positionEditorMenu();
-      }
+      if (isOpen) positionEditorMenu();
     });
   } else {
     trigger.removeAttribute('popovertarget');
