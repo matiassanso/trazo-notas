@@ -1,0 +1,530 @@
+import { pushAction } from './history.js';
+import { getNote, state } from './state.js';
+import { isHighlighterTool } from './utils.js';
+
+const ERASER_HIT_THRESHOLD = 0.022;
+const bbCache = new WeakMap();
+
+/* ===== Papel de fondo ===== */
+
+export function drawPaper(ctx, width, height, template) {
+  ctx.fillStyle = '#FCFBF8';
+  ctx.fillRect(0, 0, width, height);
+  if (!template || template === 'plain') return;
+
+  const step = Math.max(18, width * 0.038);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(28,27,25,.11)';
+  ctx.fillStyle = 'rgba(28,27,25,.22)';
+  ctx.lineWidth = 1;
+
+  const drawLine = (x1, y1, x2, y2) => {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  };
+
+  if (template === 'lined') {
+    for (let y = step * 1.5; y < height - step * 0.5; y += step) {
+      drawLine(0, y, width, y);
+    }
+  } else if (template === 'grid') {
+    for (let y = step; y < height; y += step) drawLine(0, y, width, y);
+    for (let x = step; x < width; x += step) drawLine(x, 0, x, height);
+  } else if (template === 'dots') {
+    for (let y = step; y < height; y += step) {
+      for (let x = step; x < width; x += step) {
+        ctx.beginPath();
+        ctx.arc(x, y, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
+/* ===== Motor de tinta (polígono suave y estabilizador) ===== */
+
+function softPressure(pressure) {
+  if (!pressure || pressure <= 0) return 0.55;
+  return Math.pow(Math.min(1, Math.max(0.05, pressure)), 0.45);
+}
+
+function penWidth(tool, width, pressure, scale = 1) {
+  const effectiveScale = scale || 1;
+  const p = Math.min(1, Math.max(0.08, pressure || 0.55));
+  if (tool === 'pen-uniform') {
+    return Math.max(1, width * 0.0028 * effectiveScale * (0.76 + p * 0.3));
+  }
+  return Math.max(0.85, width * 0.0045 * effectiveScale * (0.34 + p * 0.98));
+}
+
+function smoothPath(ctx, points, width, height) {
+  ctx.moveTo(points[0].x * width, points[0].y * height);
+  for (let i = 1; i < points.length - 1; i++) {
+    const midX = (points[i].x + points[i + 1].x) * 0.5 * width;
+    const midY = (points[i].y + points[i + 1].y) * 0.5 * height;
+    ctx.quadraticCurveTo(points[i].x * width, points[i].y * height, midX, midY);
+  }
+  const last = points[points.length - 1];
+  ctx.lineTo(last.x * width, last.y * height);
+}
+
+function beautifyStroke(stroke) {
+  const pts = stroke.points;
+  if (!pts || pts.length < 3 || isHighlighterTool(stroke.tool)) return;
+
+  let cur = pts.map((p) => ({ x: p.x, y: p.y, pressure: p.pressure || 0.55 }));
+
+  for (let pass = 0; pass < 2; pass++) {
+    const next = [cur[0]];
+    for (let i = 1; i < cur.length - 1; i++) {
+      const a = cur[i - 1];
+      const p = cur[i];
+      const b = cur[i + 1];
+      const v1x = p.x - a.x;
+      const v1y = p.y - a.y;
+      const v2x = b.x - p.x;
+      const v2y = b.y - p.y;
+      const d1 = Math.hypot(v1x, v1y);
+      const d2 = Math.hypot(v2x, v2y);
+
+      let weight = 0.5;
+      if (d1 > 1e-6 && d2 > 1e-6) {
+        const cos = (v1x * v2x + v1y * v2y) / (d1 * d2);
+        if (cos < 0.25) weight = 0.12;
+        else if (cos < 0.65) weight = 0.3;
+      }
+
+      next.push({
+        x: p.x * (1 - weight) + (a.x + b.x) * 0.5 * weight,
+        y: p.y * (1 - weight) + (a.y + b.y) * 0.5 * weight,
+        pressure: p.pressure * 0.6 + (a.pressure + b.pressure) * 0.5 * 0.4,
+      });
+    }
+    next.push(cur[cur.length - 1]);
+    cur = next;
+  }
+
+  const n = cur.length;
+  if (n >= 4) {
+    cur[0].pressure = Math.max(0.18, cur[0].pressure * 0.58);
+    cur[1].pressure = Math.max(0.26, cur[1].pressure * 0.82);
+    cur[n - 2].pressure = Math.max(0.24, cur[n - 2].pressure * 0.78);
+    cur[n - 1].pressure = Math.max(0.14, cur[n - 1].pressure * 0.45);
+  }
+
+  stroke.points = cur;
+}
+
+function drawInkPolygon(ctx, points, width, height, tool, widthScale) {
+  const n = points.length;
+  const left = new Array(n);
+  const right = new Array(n);
+  let lastNx = 0;
+  let lastNy = 1;
+
+  for (let i = 0; i < n; i++) {
+    const p = points[i];
+    const px = p.x * width;
+    const py = p.y * height;
+    const prev = points[i > 0 ? i - 1 : 0];
+    const next = points[i < n - 1 ? i + 1 : n - 1];
+    const tx = (next.x - prev.x) * width;
+    const ty = (next.y - prev.y) * height;
+    const len = Math.hypot(tx, ty);
+
+    if (len > 1e-4) {
+      lastNx = -ty / len;
+      lastNy = tx / len;
+    }
+
+    const radius = penWidth(tool, width, p.pressure, widthScale) * 0.5;
+    left[i] = [px + lastNx * radius, py + lastNy * radius];
+    right[i] = [px - lastNx * radius, py - lastNy * radius];
+  }
+
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.beginPath();
+  ctx.moveTo(left[0][0], left[0][1]);
+  for (let i = 1; i < n - 1; i++) {
+    ctx.quadraticCurveTo(
+      left[i][0],
+      left[i][1],
+      (left[i][0] + left[i + 1][0]) * 0.5,
+      (left[i][1] + left[i + 1][1]) * 0.5,
+    );
+  }
+  ctx.lineTo(left[n - 1][0], left[n - 1][1]);
+  ctx.lineTo(right[n - 1][0], right[n - 1][1]);
+  for (let i = n - 2; i > 0; i--) {
+    ctx.quadraticCurveTo(
+      right[i][0],
+      right[i][1],
+      (right[i][0] + right[i - 1][0]) * 0.5,
+      (right[i][1] + right[i - 1][1]) * 0.5,
+    );
+  }
+  ctx.lineTo(right[0][0], right[0][1]);
+  ctx.closePath();
+  ctx.fill();
+
+  const r0 = penWidth(tool, width, points[0].pressure, widthScale) * 0.5;
+  const r1 = penWidth(tool, width, points[n - 1].pressure, widthScale) * 0.5;
+  ctx.beginPath();
+  ctx.arc(points[0].x * width, points[0].y * height, r0, 0, Math.PI * 2);
+  ctx.arc(points[n - 1].x * width, points[n - 1].y * height, r1, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function drawStroke(ctx, stroke, width, height) {
+  const pts = stroke.points || [];
+  if (!pts.length) return;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const widthScale = stroke.widthScale || 1;
+
+  if (isHighlighterTool(stroke.tool)) {
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = 0.36;
+    ctx.strokeStyle = stroke.color;
+    ctx.lineWidth = Math.max(12, width * 0.024 * Math.max(0.65, widthScale));
+    ctx.beginPath();
+
+    if (stroke.tool === 'highlighter-straight' && pts.length >= 2) {
+      const p0 = pts[0];
+      const p1 = pts[pts.length - 1];
+      const y0 = p0.y * height;
+      const y1 = p1.y * height;
+      const snappedY =
+        Math.abs(y1 - y0) < Math.max(12, height * 0.015) &&
+        Math.abs(p1.x * width - p0.x * width) > 15
+          ? y0
+          : y1;
+      ctx.moveTo(p0.x * width, y0);
+      ctx.lineTo(p1.x * width, snappedY);
+    } else if (pts.length === 1) {
+      ctx.moveTo(pts[0].x * width, pts[0].y * height);
+      ctx.lineTo(pts[0].x * width + 0.1, pts[0].y * height + 0.1);
+    } else {
+      smoothPath(ctx, pts, width, height);
+    }
+
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = stroke.color;
+  ctx.fillStyle = stroke.color;
+
+  if (pts.length === 1) {
+    const radius = penWidth(stroke.tool, width, pts[0].pressure, widthScale) * 0.5;
+    ctx.beginPath();
+    ctx.arc(pts[0].x * width, pts[0].y * height, radius, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (stroke.tool === 'pen-uniform' && !state.stabilizer) {
+    ctx.lineWidth = penWidth('pen-uniform', width, 0.55, widthScale);
+    ctx.beginPath();
+    smoothPath(ctx, pts, width, height);
+    ctx.stroke();
+  } else {
+    drawInkPolygon(ctx, pts, width, height, stroke.tool, widthScale);
+  }
+
+  ctx.restore();
+}
+
+function drawIncremental(view, stroke) {
+  const pts = stroke.points;
+  const len = pts.length;
+  if (len < 2) return;
+
+  const { activeCtx: ctx, w, h, dpr } = view;
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = stroke.color;
+
+  const cur = pts[len - 1];
+  const prev = pts[len - 2];
+  ctx.lineWidth = penWidth(stroke.tool, w, (cur.pressure + prev.pressure) * 0.5, stroke.widthScale);
+  ctx.beginPath();
+
+  if (len === 2) {
+    ctx.moveTo(prev.x * w, prev.y * h);
+    ctx.lineTo(cur.x * w, cur.y * h);
+  } else {
+    const older = pts[len - 3];
+    ctx.moveTo((older.x + prev.x) * 0.5 * w, (older.y + prev.y) * 0.5 * h);
+    ctx.quadraticCurveTo(prev.x * w, prev.y * h, (prev.x + cur.x) * 0.5 * w, (prev.y + cur.y) * 0.5 * h);
+  }
+
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function redrawStrokes(view, pageData) {
+  if (!view.rendered || !pageData) return;
+  const ctx = view.strokesC.getContext('2d');
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  ctx.clearRect(0, 0, view.w, view.h);
+  for (const stroke of pageData.strokes || []) {
+    drawStroke(ctx, stroke, view.w, view.h);
+  }
+}
+
+export function clearActive(view) {
+  view.activeCtx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  view.activeCtx.clearRect(0, 0, view.w, view.h);
+}
+
+/* ===== Detección de colisiones y borrador ===== */
+
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const lenSq = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / lenSq));
+  return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+}
+
+function strokeHit(stroke, point, threshold) {
+  const pts = stroke.points || [];
+  if (!pts.length) return true;
+
+  let bb = bbCache.get(stroke);
+  if (!bb || bb.n !== pts.length) {
+    bb = { n: pts.length, x0: 1, y0: 1, x1: 0, y1: 0 };
+    for (const p of pts) {
+      bb.x0 = Math.min(bb.x0, p.x);
+      bb.y0 = Math.min(bb.y0, p.y);
+      bb.x1 = Math.max(bb.x1, p.x);
+      bb.y1 = Math.max(bb.y1, p.y);
+    }
+    bbCache.set(stroke, bb);
+  }
+
+  if (
+    point.x < bb.x0 - threshold ||
+    point.x > bb.x1 + threshold ||
+    point.y < bb.y0 - threshold ||
+    point.y > bb.y1 + threshold
+  ) {
+    return false;
+  }
+
+  if (pts.length === 1) {
+    return Math.hypot(pts[0].x - point.x, pts[0].y - point.y) < threshold;
+  }
+
+  if (stroke.tool === 'highlighter-straight') {
+    const a = pts[0];
+    const b = pts[pts.length - 1];
+    return distToSegment(point.x, point.y, a.x, a.y, b.x, b.y) < threshold;
+  }
+
+  for (let i = 1; i < pts.length; i++) {
+    if (distToSegment(point.x, point.y, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y) < threshold) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function eraseAtPoint(view, point, action, onNoteDirty) {
+  const note = getNote();
+  if (!note) return;
+
+  const strokes = note.pages[view.index].strokes;
+  let removed = false;
+  for (let i = strokes.length - 1; i >= 0; i--) {
+    if (strokeHit(strokes[i], point, ERASER_HIT_THRESHOLD)) {
+      action.ops.push({ t: 'd', i, s: strokes[i] });
+      strokes.splice(i, 1);
+      removed = true;
+    }
+  }
+
+  if (removed) {
+    redrawStrokes(view, note.pages[view.index]);
+    if (onNoteDirty) onNoteDirty(note);
+  }
+}
+
+/* ===== Eventos de puntero sobre la hoja activa ===== */
+
+export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
+  let drawing = false;
+  let curStroke = null;
+  let rect = null;
+  let lastTime = 0;
+  let smoothP = 0.55;
+  let eraseAction = null;
+  let activePtrId = null;
+
+  const activeTouches = new Set();
+  const canvas = view.activeC;
+
+  const normalizeEvent = (event, bounds) => ({
+    x: Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)),
+    y: Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height)),
+    pressure: event.pointerType === 'pen' ? (event.pressure > 0 ? event.pressure : 0.5) : 0.5,
+  });
+
+  function abortCurrent() {
+    drawing = false;
+    curStroke = null;
+    rect = null;
+    eraseAction = null;
+    if (activePtrId !== null && canvas.hasPointerCapture(activePtrId)) {
+      try {
+        canvas.releasePointerCapture(activePtrId);
+      } catch {
+        // Ignorar si la captura ya se liberó
+      }
+    }
+    activePtrId = null;
+    clearActive(view);
+  }
+
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') {
+      activeTouches.add(event.pointerId);
+      if (state.palmOnly || state.tool === 'pan' || activeTouches.size >= 2 || state.twoFingerActive) {
+        if (drawing) abortCurrent();
+        return;
+      }
+    }
+
+    if (!view.rendered || state.tool === 'pan') return;
+
+    event.preventDefault();
+    if (onPageSelect) onPageSelect(view.index);
+
+    try {
+      canvas.setPointerCapture(event.pointerId);
+      activePtrId = event.pointerId;
+    } catch {
+      // Algunos navegadores móviles rechazan pointer capture en ciertos eventos
+    }
+
+    rect = canvas.getBoundingClientRect();
+    const pt = normalizeEvent(event, rect);
+    drawing = true;
+    lastTime = event.timeStamp || performance.now();
+    smoothP = softPressure(pt.pressure);
+    pt.pressure = smoothP;
+
+    if (state.tool === 'eraser') {
+      eraseAction = { page: view.index, ops: [] };
+      eraseAtPoint(view, pt, eraseAction, onNoteDirty);
+      return;
+    }
+
+    curStroke = {
+      tool: state.tool,
+      color: state.color,
+      widthScale: state.widthScale,
+      points: [pt],
+    };
+    clearActive(view);
+  });
+
+  canvas.addEventListener('pointermove', (event) => {
+    if (!drawing) return;
+    if (event.pointerType === 'touch' && (state.palmOnly || activeTouches.size >= 2 || state.twoFingerActive)) {
+      abortCurrent();
+      return;
+    }
+
+    event.preventDefault();
+    const bounds = rect || canvas.getBoundingClientRect();
+
+    if (state.tool === 'eraser') {
+      if (eraseAction) eraseAtPoint(view, normalizeEvent(event, bounds), eraseAction, onNoteDirty);
+      return;
+    }
+
+    if (!curStroke) return;
+
+    const events = event.getCoalescedEvents ? event.getCoalescedEvents() : [event];
+    const highlighter = isHighlighterTool(state.tool);
+    let added = false;
+
+    for (const ev of events) {
+      const raw = normalizeEvent(ev, bounds);
+      const pts = curStroke.points;
+      const last = pts[pts.length - 1];
+      const dist = Math.hypot(raw.x - last.x, raw.y - last.y);
+      if (dist < 0.0011) continue;
+
+      const now = ev.timeStamp || performance.now();
+      const dt = Math.max(4, now - lastTime);
+      lastTime = now;
+
+      const alpha = !highlighter && state.stabilizer ? 0.62 : 1;
+      const x = last.x + (raw.x - last.x) * alpha;
+      const y = last.y + (raw.y - last.y) * alpha;
+      const velFactor = 1 - Math.min(1, (dist / dt) * 280) * 0.42;
+
+      smoothP = smoothP * 0.65 + softPressure(raw.pressure) * (state.stabilizer ? velFactor : 1) * 0.35;
+      pts.push({ x, y, pressure: smoothP });
+      added = true;
+
+      if (!highlighter) drawIncremental(view, curStroke);
+    }
+
+    if (highlighter && added) {
+      clearActive(view);
+      view.activeCtx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+      drawStroke(view.activeCtx, curStroke, view.w, view.h);
+    }
+  });
+
+  function finish(event) {
+    if (event.pointerType === 'touch') activeTouches.delete(event.pointerId);
+    if (!drawing) return;
+
+    drawing = false;
+    rect = null;
+    if (canvas.hasPointerCapture(event.pointerId)) {
+      try {
+        canvas.releasePointerCapture(event.pointerId);
+      } catch {
+        // Ignorar
+      }
+    }
+    activePtrId = null;
+
+    const note = getNote();
+    if (state.tool === 'eraser') {
+      if (note && eraseAction) pushAction(note, eraseAction);
+      eraseAction = null;
+    } else if (curStroke && curStroke.points.length > 0 && note) {
+      if (state.stabilizer) beautifyStroke(curStroke);
+      const pageData = note.pages[view.index];
+      pageData.strokes.push(curStroke);
+      pushAction(note, { page: view.index, ops: [{ t: 'a', s: curStroke }] });
+      redrawStrokes(view, pageData);
+      if (onNoteDirty) onNoteDirty(note);
+    }
+
+    curStroke = null;
+    clearActive(view);
+  }
+
+  canvas.addEventListener('pointerup', finish);
+  canvas.addEventListener('pointercancel', (event) => {
+    if (event.pointerType === 'touch') activeTouches.delete(event.pointerId);
+    abortCurrent();
+  });
+}
