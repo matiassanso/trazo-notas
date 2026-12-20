@@ -3,9 +3,11 @@ export const $ = (id) => document.getElementById(id);
 export const el = {
   home: $('home-view'),
   editor: $('editor-view'),
+  dropOverlay: $('drop-overlay'),
   foldersBar: $('folders-bar'),
   folderCtx: $('folder-context'),
   folderCtxName: $('folder-ctx-name'),
+  sortNotes: $('sort-notes'),
   selectModeBtn: $('btn-select-mode'),
   bulkBar: $('bulk-bar'),
   selCount: $('sel-count'),
@@ -27,6 +29,14 @@ export const el = {
   width: $('select-width'),
   paper: $('select-paper'),
   editorFolder: $('editor-folder'),
+  customColor: $('custom-color'),
+  undoBtn: $('btn-undo'),
+  redoBtn: $('btn-redo'),
+  stabBtn: $('btn-stab'),
+  shapeBtn: $('btn-shape'),
+  palmBtn: $('btn-palm'),
+  focusBtn: $('btn-focus'),
+  focusExitBtn: $('btn-focus-exit'),
   zoomReset: $('btn-zoom-reset'),
   toast: $('toast'),
   login: $('btn-login'),
@@ -42,6 +52,8 @@ export const el = {
   moveList: $('move-list'),
   moveNewForm: $('move-new-form'),
   moveNewInput: $('move-new-input'),
+  pagesDrawer: $('pages-drawer'),
+  pagesDrawerList: $('pages-drawer-list'),
 };
 
 let toastTimer = null;

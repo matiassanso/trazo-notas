@@ -19,7 +19,7 @@
         <p class="brand-sub">Notas y PDFs editables · Sincronización en la nube</p>
       </div>
       <div class="group">
-        <button id="btn-new" class="btn btn-primary" type="button">+ Hoja A4</button>
+        <button id="btn-new" class="btn btn-primary" type="button" title="Atajo: N">+ Hoja A4</button>
         <button id="btn-upload" class="btn" type="button">Subir PDF</button>
         <button id="btn-login" class="btn btn-ok" type="button">Conectar Google</button>
         <span id="user-chip" class="chip hidden"></span>
@@ -41,8 +41,15 @@
       </div>
 
       <div class="home-controls">
-        <input id="search" class="search" type="search" placeholder="Buscar notas…" aria-label="Buscar notas" />
-        <button id="btn-select-mode" class="btn" type="button" aria-pressed="false">☑ Seleccionar</button>
+        <input id="search" class="search" type="search" placeholder="Buscar notas… (atajo /)" aria-label="Buscar notas" />
+        <div class="group">
+          <select id="sort-notes" class="tool-select" aria-label="Ordenar notas">
+            <option value="recent">Más recientes</option>
+            <option value="title">Título A–Z</option>
+            <option value="pages">Más páginas</option>
+          </select>
+          <button id="btn-select-mode" class="btn" type="button" aria-pressed="false">☑ Seleccionar</button>
+        </div>
       </div>
 
       <div id="bulk-bar" class="bulk-bar hidden" role="region" aria-label="Acciones múltiples">
@@ -61,6 +68,13 @@
         <p id="empty-desc"></p>
       </div>
     </main>
+
+    <div id="drop-overlay" class="drop-overlay hidden" aria-hidden="true">
+      <div class="drop-overlay-box">
+        <strong>Soltá tu PDF acá</strong>
+        <span>Se importará como nota editable en la carpeta actual</span>
+      </div>
+    </div>
   </section>
 
   <section id="editor-view" class="hidden">
@@ -71,8 +85,10 @@
         <span id="sync-pill" class="pill">Solo local</span>
       </div>
       <div class="group">
-        <button id="btn-add-page" class="btn" type="button">+ Pág.</button>
+        <button id="btn-pages-drawer" class="btn" type="button" title="Ver y organizar páginas">▦ Páginas</button>
+        <button id="btn-add-page" class="btn" type="button" title="Insertar hoja después de la actual">+ Pág.</button>
         <button id="btn-del-page" class="btn btn-bad" type="button">− Pág.</button>
+        <button id="btn-focus" class="btn" type="button" aria-pressed="false" title="Modo enfoque (atajo: F)">⛶</button>
         <button id="btn-export" class="btn" type="button">Descargar PDF</button>
         <button id="btn-sync-now" class="btn btn-ok" type="button">↻ Guardar nube</button>
       </div>
@@ -85,7 +101,8 @@
         <button class="tool-btn" data-tool="highlighter-free" title="Atajo: 3" type="button" aria-pressed="false">Resalt. libre</button>
         <button class="tool-btn" data-tool="highlighter-straight" title="Atajo: 4" type="button" aria-pressed="false">Resalt. recto</button>
         <button class="tool-btn" data-tool="eraser" title="Atajo: 5" type="button" aria-pressed="false">Goma</button>
-        <button class="tool-btn" data-tool="pan" title="Mover con 1 dedo" type="button" aria-pressed="false">Mano</button>
+        <button class="tool-btn" data-tool="lasso" title="Seleccionar, mover, duplicar o recolorear (Atajo: 6)" type="button" aria-pressed="false">Lazo</button>
+        <button class="tool-btn" data-tool="pan" title="Mover con 1 dedo (Atajo: 7)" type="button" aria-pressed="false">Mano</button>
       </div>
 
       <div class="group" aria-label="Colores">
@@ -96,6 +113,10 @@
         <button type="button" class="swatch" data-color="#7c3aed" style="background:#7c3aed" aria-label="Violeta"></button>
         <button type="button" class="swatch" data-color="#facc15" style="background:#facc15" aria-label="Amarillo"></button>
         <button type="button" class="swatch" data-color="#4ade80" style="background:#4ade80" aria-label="Verde flúor"></button>
+        <label class="swatch swatch-custom" title="Color personalizado">
+          <span class="sr-only">Color personalizado</span>
+          <input id="custom-color" type="color" value="#1C1B19" aria-label="Color personalizado" />
+        </label>
       </div>
 
       <div class="group">
@@ -116,12 +137,13 @@
 
         <select id="editor-folder" class="tool-select" aria-label="Carpeta de la nota"></select>
 
-        <button id="btn-undo" class="tool-btn" type="button" title="Ctrl+Z">Deshacer</button>
-        <button id="btn-redo" class="tool-btn" type="button" title="Ctrl+Shift+Z">Rehacer</button>
-        <button id="btn-stab" class="tool-btn active" type="button">Letra fluida: ON</button>
-        <button id="btn-palm" class="tool-btn" type="button">Solo lápiz: OFF</button>
+        <button id="btn-undo" class="tool-btn" type="button" title="Ctrl+Z · Toque con 2 dedos" disabled>Deshacer</button>
+        <button id="btn-redo" class="tool-btn" type="button" title="Ctrl+Shift+Z · Toque con 3 dedos" disabled>Rehacer</button>
+        <button id="btn-stab" class="tool-btn active" type="button" aria-pressed="true">Letra fluida: ON</button>
+        <button id="btn-shape" class="tool-btn active" type="button" aria-pressed="true" title="Mantené quieto el trazo al final para formar líneas, círculos, rectángulos o triángulos">Formas: ON</button>
+        <button id="btn-palm" class="tool-btn" type="button" aria-pressed="false">Solo lápiz: OFF</button>
         <button id="btn-zoom-out" class="tool-btn" type="button" aria-label="Alejar">-</button>
-        <button id="btn-zoom-reset" class="tool-btn" type="button">100%</button>
+        <button id="btn-zoom-reset" class="tool-btn" type="button" title="Restablecer zoom">100%</button>
         <button id="btn-zoom-in" class="tool-btn" type="button" aria-label="Acercar">+</button>
 
         <div class="page-nav">
@@ -137,6 +159,8 @@
       <div id="editor-loading" class="editor-loading hidden">Cargando documento…</div>
       <div id="pages"></div>
     </div>
+
+    <button id="btn-focus-exit" class="focus-exit hidden" type="button" title="Salir del modo enfoque (F)">Salir de enfoque</button>
   </section>
 
   <!-- Modal crear / renombrar carpeta -->
@@ -164,6 +188,22 @@
     <div class="modal-actions">
       <button id="move-modal-cancel" class="btn" type="button">Cancelar</button>
     </div>
+  </dialog>
+
+  <!-- Panel lateral de páginas (estilo GoodNotes / Freenotes) -->
+  <dialog id="pages-drawer" class="pages-drawer" closedby="any" aria-labelledby="pages-drawer-title">
+    <div class="pages-drawer-head">
+      <h1 id="pages-drawer-title" class="modal-title">Páginas</h1>
+      <button id="pages-drawer-close" class="btn btn-sm" type="button" autofocus>Cerrar</button>
+    </div>
+    <div class="pages-drawer-actions">
+      <button id="drawer-add-page" class="btn btn-sm btn-primary" type="button">+ Insertar hoja</button>
+      <button id="drawer-dup-page" class="btn btn-sm" type="button">Duplicar</button>
+      <button id="drawer-rotate-page" class="btn btn-sm" type="button">Rotar</button>
+      <button id="drawer-clear-page" class="btn btn-sm" type="button">Limpiar trazos</button>
+      <button id="drawer-del-page" class="btn btn-sm btn-bad" type="button">Borrar</button>
+    </div>
+    <div id="pages-drawer-list" class="pages-drawer-list"></div>
   </dialog>
 
   <div id="toast" class="hidden" role="status" aria-live="polite"></div>

@@ -2,8 +2,10 @@ import { $, el } from './dom.js';
 import {
   createFolder,
   deleteNotesBulk,
+  duplicateNote,
   moveNotesToFolder,
   renameFolder,
+  togglePinNote,
   updateSyncPill,
 } from './notes.js';
 import {
@@ -186,13 +188,13 @@ function renderEmptyState() {
     el.emptyDesc.textContent = 'Todas tus notas están organizadas en carpetas.';
   } else if (isCustomFolderActive()) {
     el.emptyTitle.textContent = 'Carpeta vacía';
-    el.emptyDesc.textContent = 'Creá una hoja A4, subí un PDF o mové notas acá con el botón Mover.';
+    el.emptyDesc.textContent = 'Creá una hoja A4, arrastrá un PDF acá o mové notas con el botón Mover.';
   } else {
     el.emptyTitle.textContent = 'Todavía no tenés notas';
     const strong = document.createElement('strong');
     strong.textContent = 'Conectar Google';
     el.emptyDesc.replaceChildren(
-      'Creá una hoja A4, subí un PDF o tocá ',
+      'Creá una hoja A4, arrastrá un PDF acá o tocá ',
       strong,
       ' para sincronizar tus notas entre dispositivos.',
     );
@@ -201,8 +203,10 @@ function renderEmptyState() {
 
 function createNoteCard(note, folderMap) {
   const isSelected = state.selectedIds.has(note.id);
+  const isPinned = Boolean(note.pinned);
+
   const card = document.createElement('article');
-  card.className = `note-card${isSelected ? ' selected' : ''}`;
+  card.className = `note-card${isSelected ? ' selected' : ''}${isPinned ? ' pinned' : ''}`;
   card.dataset.noteId = note.id;
   card.addEventListener('click', () => {
     if (state.selectMode) toggleNoteSelection(note.id);
@@ -229,6 +233,21 @@ function createNoteCard(note, folderMap) {
     addBadge(`📁 ${folderMap.get(note.folderId).name}`, 'badge-folder');
   }
 
+  const topActions = document.createElement('div');
+  topActions.className = 'card-top-actions';
+
+  const pinBtn = document.createElement('button');
+  pinBtn.type = 'button';
+  pinBtn.className = `card-pin${isPinned ? ' active' : ''}`;
+  pinBtn.setAttribute('aria-pressed', String(isPinned));
+  pinBtn.setAttribute('aria-label', isPinned ? `Desfijar ${note.title || 'nota'}` : `Fijar ${note.title || 'nota'}`);
+  pinBtn.title = isPinned ? 'Desfijar nota' : 'Fijar arriba';
+  pinBtn.textContent = isPinned ? '★' : '☆';
+  pinBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    togglePinNote(note.id);
+  });
+
   const checkBtn = document.createElement('button');
   checkBtn.type = 'button';
   checkBtn.className = 'card-check';
@@ -241,7 +260,8 @@ function createNoteCard(note, folderMap) {
     toggleNoteSelection(note.id);
   });
 
-  topRow.append(badges, checkBtn);
+  topActions.append(pinBtn, checkBtn);
+  topRow.append(badges, topActions);
 
   const heading = document.createElement('h3');
   heading.className = 'note-title';
@@ -269,6 +289,16 @@ function createNoteCard(note, folderMap) {
   const rightActions = document.createElement('div');
   rightActions.className = 'card-foot-right';
 
+  const dupBtn = document.createElement('button');
+  dupBtn.type = 'button';
+  dupBtn.className = 'btn btn-sm';
+  dupBtn.title = 'Duplicar nota';
+  dupBtn.textContent = 'Duplicar';
+  dupBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    duplicateNote(note.id);
+  });
+
   const moveBtn = document.createElement('button');
   moveBtn.type = 'button';
   moveBtn.className = 'btn btn-sm';
@@ -287,7 +317,7 @@ function createNoteCard(note, folderMap) {
     deleteNotesBulk([note.id]);
   });
 
-  rightActions.append(moveBtn, delBtn);
+  rightActions.append(dupBtn, moveBtn, delBtn);
   foot.append(openBtn, rightActions);
   card.append(top, foot);
   return card;
@@ -306,6 +336,45 @@ export function renderGrid() {
 
   el.empty.classList.add('hidden');
   el.grid.replaceChildren(...list.map((note) => createNoteCard(note, folderMap)));
+}
+
+/* ===== Drag & Drop de PDF en inicio ===== */
+
+export function initHomeDropzone(onPdfDropped) {
+  let dragDepth = 0;
+
+  const hasFiles = (event) =>
+    event.dataTransfer && Array.from(event.dataTransfer.types || []).includes('Files');
+
+  el.home.addEventListener('dragenter', (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepth++;
+    el.dropOverlay.classList.remove('hidden');
+  });
+
+  el.home.addEventListener('dragover', (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  });
+
+  el.home.addEventListener('dragleave', (event) => {
+    if (!hasFiles(event)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) el.dropOverlay.classList.add('hidden');
+  });
+
+  el.home.addEventListener('drop', (event) => {
+    event.preventDefault();
+    dragDepth = 0;
+    el.dropOverlay.classList.add('hidden');
+    const files = Array.from(event.dataTransfer?.files || []);
+    const pdf = files.find(
+      (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name),
+    );
+    if (pdf && onPdfDropped) onPdfDropped(pdf);
+  });
 }
 
 /* ===== Modales nativos (<dialog>) ===== */

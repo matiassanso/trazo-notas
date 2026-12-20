@@ -12,10 +12,13 @@ export const state = {
   zoom: 1,
   palmOnly: false,
   stabilizer: true,
+  autoShape: true,
+  focusMode: false,
   twoFingerActive: false,
   pdfDoc: null,
   views: [],
   filter: '',
+  sortBy: 'recent',
   currentUser: null,
   cloudReady: false,
 };
@@ -42,20 +45,36 @@ export function sortFolders() {
   state.folders.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'es'));
 }
 
+function compareNotes(a, b) {
+  const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+  if (pinDiff !== 0) return pinDiff;
+
+  if (state.sortBy === 'title') {
+    return (a.title || '').localeCompare(b.title || '', 'es', { sensitivity: 'base' });
+  }
+  if (state.sortBy === 'pages') {
+    const pagesDiff = (b.pages?.length || 0) - (a.pages?.length || 0);
+    if (pagesDiff !== 0) return pagesDiff;
+  }
+  return new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0);
+}
+
 export function sortNotes() {
-  state.notes.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
+  state.notes.sort(compareNotes);
 }
 
 export function getFilteredNotes() {
   const folderMap = getFolderMap();
   const query = state.filter.trim().toLowerCase();
 
-  return state.notes.filter((note) => {
-    if (state.activeFolder === 'none') {
-      if (note.folderId && folderMap.has(note.folderId)) return false;
-    } else if (state.activeFolder !== 'all') {
-      if (note.folderId !== state.activeFolder) return false;
-    }
-    return !query || (note.title || '').toLowerCase().includes(query);
-  });
+  return state.notes
+    .filter((note) => {
+      if (state.activeFolder === 'none') {
+        if (note.folderId && folderMap.has(note.folderId)) return false;
+      } else if (state.activeFolder !== 'all') {
+        if (note.folderId !== state.activeFolder) return false;
+      }
+      return !query || (note.title || '').toLowerCase().includes(query);
+    })
+    .toSorted(compareNotes);
 }

@@ -11,6 +11,7 @@ import {
   getFolder,
   getNoteById,
   sortFolders,
+  sortNotes,
   state,
   targetFolderForNewNote,
 } from './state.js';
@@ -87,6 +88,7 @@ export async function createNewNote(
     cloudSynced: false,
     paperTemplate,
     folderId: folderId || null,
+    pinned: false,
     dirty: true,
     rev: 1,
     remoteStamp: 0,
@@ -94,6 +96,7 @@ export async function createNewNote(
   };
 
   state.notes.unshift(note);
+  sortNotes();
   await saveNoteToDb(note);
   notesHooks.renderFolders();
   notesHooks.renderGrid();
@@ -102,6 +105,35 @@ export async function createNewNote(
     syncNoteToCloud(note, true);
   }
   return note;
+}
+
+export async function togglePinNote(noteId) {
+  const note = getNoteById(noteId);
+  if (!note) return;
+
+  note.pinned = !note.pinned;
+  markDirty(note);
+  sortNotes();
+  await saveNoteToDb(note);
+  notesHooks.renderGrid();
+  toast(note.pinned ? 'Nota fijada arriba' : 'Nota desfijada', 1800);
+}
+
+export async function duplicateNote(noteId) {
+  const source = getNoteById(noteId);
+  if (!source) return null;
+
+  const baseTitle = (source.title || 'Nota A4').trim();
+  const clonedPages = structuredClone(source.pages || [blankPage()]);
+  const copy = await createNewNote(
+    `${baseTitle} (copia)`,
+    clonedPages,
+    source.pdfDataUrl || null,
+    source.paperTemplate || 'plain',
+    source.folderId || null,
+  );
+  toast(`Duplicada: "${copy.title}"`, 2200);
+  return copy;
 }
 
 export async function createFolder(rawName) {

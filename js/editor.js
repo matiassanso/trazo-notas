@@ -1,6 +1,7 @@
 import { el, toast } from './dom.js';
 import { attachDrawing, clearActive, drawPaper, redrawStrokes } from './drawing.js';
-import { clearNoteHistory } from './history.js';
+import { clearNoteHistory, pushAction, refreshHistoryUi } from './history.js';
+import { clearLassoSelection } from './lasso.js';
 import { loadPdfDoc } from './pdf.js';
 import { getNote, getNoteById, state } from './state.js';
 import { flushSaves } from './storage.js';
@@ -8,6 +9,8 @@ import { blankPage, dataUrlToBytes, pageSize } from './utils.js';
 
 let renderId = 0;
 let observer = null;
+let wheelZoomTimer = null;
+
 let editorHooks = {
   waitAuthReady: async () => {},
   downloadPdfChunks: async () => null,
@@ -35,6 +38,18 @@ export function updatePageIndicator() {
   el.pageInput.value = state.page + 1;
   el.pageInput.max = note.pages.length;
   el.pageTotal.textContent = `/ ${note.pages.length}`;
+}
+
+export function toggleFocusMode(force) {
+  state.focusMode = typeof force === 'boolean' ? force : !state.focusMode;
+  el.editor.classList.toggle('focus-mode', state.focusMode);
+  if (el.focusBtn) {
+    el.focusBtn.classList.toggle('active', state.focusMode);
+    el.focusBtn.setAttribute('aria-pressed', String(state.focusMode));
+  }
+  if (el.focusExitBtn) {
+    el.focusExitBtn.classList.toggle('hidden', !state.focusMode);
+  }
 }
 
 export function freePage(view) {
@@ -125,6 +140,7 @@ export function createPageView(pageData, index, w, dpr) {
     stage,
     pdfC,
     strokesC,
+    strokesCtx: strokesC.getContext('2d'),
     activeC,
     activeCtx: activeC.getContext('2d'),
     w,
@@ -151,6 +167,7 @@ export async function renderAllPages() {
   const note = getNote();
   if (!note) return;
 
+  clearLassoSelection();
   if (!Array.isArray(note.pages) || !note.pages.length) {
     note.pages = [blankPage()];
   }
@@ -189,6 +206,9 @@ export async function openNote(noteId) {
   const note = getNoteById(noteId);
   if (!note) return;
 
+  clearLassoSelection();
+  toggleFocusMode(false);
+
   if (!Array.isArray(note.pages) || !note.pages.length) {
     note.pages = [blankPage()];
   }
@@ -207,6 +227,7 @@ export async function openNote(noteId) {
   el.title.value = note.title || '';
   el.paper.value = note.paperTemplate || 'plain';
   editorHooks.refreshFolderSelects();
+  refreshHistoryUi();
 
   el.pages.replaceChildren();
   state.views = [];
@@ -254,6 +275,8 @@ export async function openNote(noteId) {
 }
 
 export async function closeEditor() {
+  clearLassoSelection();
+  toggleFocusMode(false);
   flushSaves();
   ++renderId;
   if (observer) {
@@ -277,10 +300,12 @@ export async function closeEditor() {
   el.loading.classList.add('hidden');
   el.editor.classList.add('hidden');
   el.home.classList.remove('hidden');
+  refreshHistoryUi();
   editorHooks.onClosed();
 }
 
 export function applyRemoteNoteUpdateInEditor(note) {
+  clearLassoSelection();
   el.title.value = note.title;
   el.paper.value = note.paperTemplate;
   el.editorFolder.value = note.folderId || '';
@@ -302,6 +327,7 @@ export async function setZoom(zoomLevel) {
 }
 
 export function goToPage(index) {
+  clearLassoSelection();
   state.page = index;
   if (state.views[index]) {
     state.views[index].stage.scrollIntoView({ behavior: 'smooth' });
@@ -309,23 +335,104 @@ export function goToPage(index) {
   updatePageIndicator();
 }
 
+/**
+ * Inserta una hoja en blanco después de la página actual (respetando el bloque inicial de páginas PDF).
+ */
 export async function addPage() {
   const note = getNote();
   if (!note) return;
 
-  const newPage = blankPage();
-  const index = note.pages.length;
-  note.pages.push(newPage);
+  const pdfCount = state.pdfDoc ? state.pdfDoc.numPages : 0;
+  const currentOrientation = note.pages[state.page]?.orientation || 'portrait';
+  const insertAt = Math.max(state.page + 1, pdfCount);
+  const newPage = blankPage(currentOrientation);
+
+  if (insertAt >= note.pages.length) {
+    const idx = note.pages.length;
+    note.pages.push(newPage);
+    editorHooks.markDirty(note);
+    const { w, dpr } = layout();
+    const view = createPageView(newPage, idx, w, dpr);
+    if (observer) observer.observe(view.stage);
+    await renderPage(view, renderId);
+    state.page = idx;
+    updatePageIndicator();
+    view.stage.scrollIntoView({ behavior: 'smooth' });
+  } else {
+    note.pages.splice(insertAt, 0, newPage);
+    clearNoteHistory(note.id);
+    state.page = insertAt;
+    editorHooks.markDirty(note);
+    await renderAllPages();
+    state.views[insertAt]?.stage.scrollIntoView({ behavior: 'smooth' });
+  }
+  toast(`Página ${state.page + 1} agregada`, 1800);
+}
+
+export async function duplicateCurrentPage() {
+  const note = getNote();
+  if (!note) return;
+
+  const srcPage = note.pages[state.page];
+  if (!srcPage) return;
+
+  const pdfCount = state.pdfDoc ? state.pdfDoc.numPages : 0;
+  const insertAt = Math.max(state.page + 1, pdfCount);
+  const cloned = {
+    orientation: srcPage.orientation || 'portrait',
+    strokes: structuredClone(srcPage.strokes || []),
+  };
+
+  note.pages.splice(insertAt, 0, cloned);
+  clearNoteHistory(note.id);
+  state.page = insertAt;
   editorHooks.markDirty(note);
+  await renderAllPages();
+  state.views[insertAt]?.stage.scrollIntoView({ behavior: 'smooth' });
+  toast(`Página duplicada (pág. ${insertAt + 1})`, 2000);
+}
 
-  const { w, dpr } = layout();
-  const view = createPageView(newPage, index, w, dpr);
-  if (observer) observer.observe(view.stage);
+export async function rotateCurrentPage() {
+  const note = getNote();
+  if (!note) return;
 
-  await renderPage(view, renderId);
-  state.page = index;
-  updatePageIndicator();
-  view.stage.scrollIntoView({ behavior: 'smooth' });
+  const pdfCount = state.pdfDoc ? state.pdfDoc.numPages : 0;
+  if (state.page < pdfCount) {
+    toast('No se puede rotar una página original de PDF');
+    return;
+  }
+
+  const page = note.pages[state.page];
+  if (!page) return;
+
+  page.orientation = page.orientation === 'landscape' ? 'portrait' : 'landscape';
+  editorHooks.markDirty(note);
+  await renderAllPages();
+  state.views[state.page]?.stage.scrollIntoView({ behavior: 'auto' });
+  toast(page.orientation === 'landscape' ? 'Hoja en horizontal' : 'Hoja en vertical', 1800);
+}
+
+export function clearCurrentPageStrokes() {
+  const note = getNote();
+  if (!note) return;
+  const page = note.pages[state.page];
+  if (!page || !page.strokes.length) {
+    toast('La página ya está limpia', 1600);
+    return;
+  }
+
+  clearLassoSelection();
+  const ops = [];
+  for (let i = page.strokes.length - 1; i >= 0; i--) {
+    ops.push({ t: 'd', i, s: page.strokes[i] });
+  }
+  page.strokes.length = 0;
+
+  pushAction(note, { page: state.page, ops });
+  const view = state.views[state.page];
+  if (view) redrawStrokes(view, page);
+  editorHooks.markDirty(note);
+  toast('Trazos de la página borrados (podés Deshacer)', 2400);
 }
 
 export async function deleteCurrentPage() {
@@ -352,7 +459,7 @@ export async function deleteCurrentPage() {
   await renderAllPages();
 }
 
-export function initEditorGestures() {
+export function initEditorGestures({ onUndo, onRedo } = {}) {
   el.scroll.addEventListener(
     'scroll',
     () => {
@@ -371,16 +478,47 @@ export function initEditorGestures() {
     { passive: true },
   );
 
-  /* Zoom por botones (+/-) y desplazamiento con 2 dedos */
+  /* Zoom rápido con Ctrl/Cmd + Rueda en escritorio */
+  el.scroll.addEventListener(
+    'wheel',
+    (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const delta = event.deltaY < 0 ? 0.12 : -0.12;
+      const nextZoom = Math.min(2.2, Math.max(0.6, +(state.zoom + delta).toFixed(2)));
+      if (nextZoom === state.zoom) return;
+      state.zoom = nextZoom;
+      el.zoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
+      clearTimeout(wheelZoomTimer);
+      wheelZoomTimer = setTimeout(() => {
+        renderAllPages();
+      }, 120);
+    },
+    { passive: false },
+  );
+
+  /* Desplazamiento con 2 dedos + toque rápido con 2/3 dedos para Deshacer/Rehacer (GoodNotes/Freenotes) */
   let midPoint = null;
+  let tapStartTime = 0;
+  let tapMaxFingers = 0;
+  let tapMoved = false;
+  let tapStartPos = null;
 
   el.scroll.addEventListener(
     'touchstart',
     (event) => {
-      if (event.touches.length >= 2) {
+      const count = event.touches.length;
+      if (count >= 2) {
         state.twoFingerActive = true;
         const [t0, t1] = event.touches;
         midPoint = { x: (t0.clientX + t1.clientX) / 2, y: (t0.clientY + t1.clientY) / 2 };
+
+        if (tapMaxFingers === 0) {
+          tapStartTime = performance.now();
+          tapStartPos = { ...midPoint };
+          tapMoved = false;
+        }
+        tapMaxFingers = Math.max(tapMaxFingers, count);
       }
     },
     { passive: true },
@@ -394,6 +532,9 @@ export function initEditorGestures() {
         const [t0, t1] = event.touches;
         const x = (t0.clientX + t1.clientX) / 2;
         const y = (t0.clientY + t1.clientY) / 2;
+        if (tapStartPos && Math.hypot(x - tapStartPos.x, y - tapStartPos.y) > 14) {
+          tapMoved = true;
+        }
         el.scroll.scrollLeft -= x - midPoint.x;
         el.scroll.scrollTop -= y - midPoint.y;
         midPoint = { x, y };
@@ -405,13 +546,29 @@ export function initEditorGestures() {
   el.scroll.addEventListener('touchend', (event) => {
     if (event.touches.length < 2) {
       midPoint = null;
-      if (event.touches.length === 0) state.twoFingerActive = false;
+    }
+    if (event.touches.length === 0) {
+      const elapsed = performance.now() - tapStartTime;
+      if (state.twoFingerActive && !tapMoved && elapsed < 260) {
+        if (tapMaxFingers === 2 && onUndo && onUndo()) {
+          toast('Deshacer', 1200);
+        } else if (tapMaxFingers >= 3 && onRedo && onRedo()) {
+          toast('Rehacer', 1200);
+        }
+      }
+      state.twoFingerActive = false;
+      tapMaxFingers = 0;
+      tapMoved = false;
+      tapStartPos = null;
     }
   });
 
   el.scroll.addEventListener('touchcancel', () => {
     midPoint = null;
     state.twoFingerActive = false;
+    tapMaxFingers = 0;
+    tapMoved = false;
+    tapStartPos = null;
   });
 
   el.scroll.addEventListener('gesturestart', (event) => event.preventDefault());

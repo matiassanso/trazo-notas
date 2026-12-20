@@ -1,16 +1,20 @@
 import { $, el, toast } from './dom.js';
-import { redrawStrokes } from './drawing.js';
+import { invalidateStrokeBounds, redrawStrokes } from './drawing.js';
 import {
   addPage,
   applyRemoteNoteUpdateInEditor,
+  clearCurrentPageStrokes,
   closeEditor,
   configureEditor,
   deleteCurrentPage,
+  duplicateCurrentPage,
   goToPage,
   initEditorGestures,
   openNote,
   renderAllPages,
+  rotateCurrentPage,
   setZoom,
+  toggleFocusMode,
   updatePageIndicator,
 } from './editor.js';
 import {
@@ -22,7 +26,8 @@ import {
   syncNoteToCloud,
   waitAuthReady,
 } from './firebase.js';
-import { redo, undo } from './history.js';
+import { onHistoryChange, redo, undo } from './history.js';
+import { applyColorToActiveLasso, clearLassoSelection } from './lasso.js';
 import {
   configureNotes,
   createNewNote,
@@ -32,12 +37,15 @@ import {
   markDirty,
   updateSyncPill,
 } from './notes.js';
+import { configurePagesDrawer, initPagesDrawer } from './pages-drawer.js';
 import { downloadPdf } from './pdf.js';
+import { getPresetForTool, loadPrefs, savePrefs, updateToolPreset } from './prefs.js';
 import {
   getFilteredNotes,
   getFolder,
   getNote,
   isCustomFolderActive,
+  sortNotes,
   state,
   targetFolderForNewNote,
 } from './state.js';
@@ -50,6 +58,7 @@ import {
 } from './storage.js';
 import {
   configureUI,
+  initHomeDropzone,
   initModals,
   openFolderModal,
   openMoveModal,
@@ -97,10 +106,102 @@ configureEditor({
   },
 });
 
+configurePagesDrawer({
+  goToPage,
+  addPage,
+  duplicatePage: duplicateCurrentPage,
+  rotatePage: rotateCurrentPage,
+  clearPage: clearCurrentPageStrokes,
+  deletePage: deleteCurrentPage,
+});
+
 const historyCallbacks = {
   onRedraw: redrawStrokes,
   onDirty: markDirty,
+  onInvalidateStroke: invalidateStrokeBounds,
 };
+
+onHistoryChange(({ canUndo, canRedo }) => {
+  el.undoBtn.disabled = !canUndo;
+  el.redoBtn.disabled = !canRedo;
+});
+
+/* ===== Sincronización visual de herramientas y presets ===== */
+
+function syncColorUi(color) {
+  state.color = color;
+  const swatches = document.querySelectorAll('.swatch[data-color]');
+  let matchedPreset = false;
+  swatches.forEach((swatch) => {
+    const isMatch = swatch.dataset.color.toLowerCase() === color.toLowerCase();
+    swatch.classList.toggle('active', isMatch);
+    if (isMatch) matchedPreset = true;
+  });
+
+  if (el.customColor) {
+    el.customColor.value = color;
+    el.customColor.parentElement.classList.toggle('active', !matchedPreset);
+    el.customColor.parentElement.style.background = matchedPreset ? '' : color;
+  }
+}
+
+function syncWidthUi(widthScale) {
+  state.widthScale = widthScale;
+  const match = Array.from(el.width.options).find((opt) => Math.abs(parseFloat(opt.value) - widthScale) < 0.01);
+  if (match) el.width.value = match.value;
+}
+
+function selectTool(toolName, { persist = true } = {}) {
+  clearLassoSelection();
+  state.tool = toolName;
+
+  document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
+    const isActive = btn.dataset.tool === toolName;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
+  });
+
+  el.scroll.classList.toggle('pan-tool', toolName === 'pan');
+  el.scroll.classList.toggle('lasso-tool', toolName === 'lasso');
+
+  if (
+    toolName === 'pen-pressure' ||
+    toolName === 'pen-uniform' ||
+    toolName === 'highlighter-free' ||
+    toolName === 'highlighter-straight'
+  ) {
+    const preset = getPresetForTool(toolName);
+    syncColorUi(preset.color);
+    syncWidthUi(preset.widthScale);
+  }
+
+  if (persist) savePrefs({ tool: toolName });
+}
+
+function applyInitialPreferences() {
+  const prefs = loadPrefs();
+  state.stabilizer = prefs.stabilizer;
+  state.palmOnly = prefs.palmOnly;
+  state.autoShape = prefs.autoShape;
+  state.sortBy = prefs.sortBy || 'recent';
+
+  el.sortNotes.value = state.sortBy;
+
+  el.stabBtn.textContent = state.stabilizer ? 'Letra fluida: ON' : 'Letra fluida: OFF';
+  el.stabBtn.classList.toggle('active', state.stabilizer);
+  el.stabBtn.setAttribute('aria-pressed', String(state.stabilizer));
+
+  el.shapeBtn.textContent = state.autoShape ? 'Formas: ON' : 'Formas: OFF';
+  el.shapeBtn.classList.toggle('active', state.autoShape);
+  el.shapeBtn.setAttribute('aria-pressed', String(state.autoShape));
+
+  el.palmBtn.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
+  el.palmBtn.classList.toggle('active', state.palmOnly);
+  el.palmBtn.setAttribute('aria-pressed', String(state.palmOnly));
+  el.scroll.classList.toggle('palm-only', state.palmOnly);
+
+  selectTool(prefs.tool || 'pen-uniform', { persist: false });
+}
 
 /* ===== Eventos de inicio y navegación ===== */
 
@@ -126,6 +227,13 @@ function bindHomeEvents() {
 
   $('search').addEventListener('input', (event) => {
     state.filter = event.target.value;
+    renderGrid();
+  });
+
+  el.sortNotes.addEventListener('change', () => {
+    state.sortBy = el.sortNotes.value || 'recent';
+    savePrefs({ sortBy: state.sortBy });
+    sortNotes();
     renderGrid();
   });
 
@@ -156,6 +264,8 @@ function bindHomeEvents() {
 
 function bindEditorEvents() {
   $('btn-back').addEventListener('click', closeEditor);
+  el.focusBtn.addEventListener('click', () => toggleFocusMode());
+  el.focusExitBtn.addEventListener('click', () => toggleFocusMode(false));
 
   el.title.addEventListener('input', () => {
     const note = getNote();
@@ -165,7 +275,9 @@ function bindEditorEvents() {
   });
 
   el.width.addEventListener('change', () => {
-    state.widthScale = parseFloat(el.width.value) || 0.55;
+    const nextWidth = parseFloat(el.width.value) || 0.55;
+    state.widthScale = nextWidth;
+    updateToolPreset(state.tool, { widthScale: nextWidth });
   });
 
   el.paper.addEventListener('change', async () => {
@@ -205,44 +317,66 @@ function bindEditorEvents() {
   $('btn-zoom-out').addEventListener('click', () => setZoom(state.zoom - 0.2));
   el.zoomReset.addEventListener('click', () => setZoom(1));
 
-  const toolButtons = document.querySelectorAll('.tool-btn[data-tool]');
-  toolButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      toolButtons.forEach((other) => {
-        other.classList.remove('active');
-        other.setAttribute('aria-pressed', 'false');
-      });
-      btn.classList.add('active');
-      btn.setAttribute('aria-pressed', 'true');
-      state.tool = btn.dataset.tool;
-      el.scroll.classList.toggle('pan-tool', state.tool === 'pan');
-    });
+  document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
+    btn.addEventListener('click', () => selectTool(btn.dataset.tool));
   });
 
-  const swatches = document.querySelectorAll('.swatch');
-  swatches.forEach((swatch) => {
+  document.querySelectorAll('.swatch[data-color]').forEach((swatch) => {
     swatch.addEventListener('click', () => {
-      swatches.forEach((other) => other.classList.remove('active'));
-      swatch.classList.add('active');
-      state.color = swatch.dataset.color;
+      const color = swatch.dataset.color;
+      syncColorUi(color);
+      if (!applyColorToActiveLasso(color)) {
+        updateToolPreset(state.tool, { color });
+      }
     });
   });
 
-  $('btn-undo').addEventListener('click', () => undo(historyCallbacks));
-  $('btn-redo').addEventListener('click', () => redo(historyCallbacks));
+  el.customColor.addEventListener('input', () => {
+    const color = el.customColor.value;
+    syncColorUi(color);
+    if (!applyColorToActiveLasso(color)) {
+      updateToolPreset(state.tool, { color });
+    }
+  });
 
-  $('btn-stab').addEventListener('click', (event) => {
+  el.undoBtn.addEventListener('click', () => {
+    clearLassoSelection();
+    undo(historyCallbacks);
+  });
+  el.redoBtn.addEventListener('click', () => {
+    clearLassoSelection();
+    redo(historyCallbacks);
+  });
+
+  el.stabBtn.addEventListener('click', () => {
     state.stabilizer = !state.stabilizer;
-    event.currentTarget.textContent = state.stabilizer ? 'Letra fluida: ON' : 'Letra fluida: OFF';
-    event.currentTarget.classList.toggle('active', state.stabilizer);
+    el.stabBtn.textContent = state.stabilizer ? 'Letra fluida: ON' : 'Letra fluida: OFF';
+    el.stabBtn.classList.toggle('active', state.stabilizer);
+    el.stabBtn.setAttribute('aria-pressed', String(state.stabilizer));
+    savePrefs({ stabilizer: state.stabilizer });
     toast(state.stabilizer ? 'Embellecedor de letra activado' : 'Trazo sin suavizado');
   });
 
-  $('btn-palm').addEventListener('click', (event) => {
+  el.shapeBtn.addEventListener('click', () => {
+    state.autoShape = !state.autoShape;
+    el.shapeBtn.textContent = state.autoShape ? 'Formas: ON' : 'Formas: OFF';
+    el.shapeBtn.classList.toggle('active', state.autoShape);
+    el.shapeBtn.setAttribute('aria-pressed', String(state.autoShape));
+    savePrefs({ autoShape: state.autoShape });
+    toast(
+      state.autoShape
+        ? 'Auto-formas activadas: sostené el trazo al final para perfeccionarlo'
+        : 'Auto-formas desactivadas',
+    );
+  });
+
+  el.palmBtn.addEventListener('click', () => {
     state.palmOnly = !state.palmOnly;
-    event.currentTarget.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
-    event.currentTarget.classList.toggle('active', state.palmOnly);
+    el.palmBtn.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
+    el.palmBtn.classList.toggle('active', state.palmOnly);
+    el.palmBtn.setAttribute('aria-pressed', String(state.palmOnly));
     el.scroll.classList.toggle('palm-only', state.palmOnly);
+    savePrefs({ palmOnly: state.palmOnly });
     toast(state.palmOnly ? 'Solo lápiz: 2 dedos desplazan la hoja' : 'Dedo o lápiz escriben · 2 dedos desplazan');
   });
 
@@ -261,31 +395,59 @@ function bindEditorEvents() {
 
 function bindKeyboardShortcuts() {
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
+    const activeTag = document.activeElement?.tagName || '';
+    const isTyping = /INPUT|SELECT|TEXTAREA/.test(activeTag);
+    const anyDialogOpen = Boolean(document.querySelector('dialog[open]'));
+
+    if (event.key === 'Escape' && !anyDialogOpen) {
       if (!el.home.classList.contains('hidden') && state.selectMode) {
         toggleSelectMode(false);
         return;
       }
+      if (!el.editor.classList.contains('hidden')) {
+        clearLassoSelection();
+        if (state.focusMode) toggleFocusMode(false);
+        return;
+      }
     }
 
-    const activeTag = document.activeElement?.tagName || '';
-    if (el.editor.classList.contains('hidden') || /INPUT|SELECT|TEXTAREA/.test(activeTag)) return;
+    if (isTyping || anyDialogOpen) return;
+
+    // Atajos en inicio
+    if (!el.home.classList.contains('hidden')) {
+      if (event.key === '/') {
+        event.preventDefault();
+        $('search').focus();
+      } else if (!event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'n') {
+        event.preventDefault();
+        $('btn-new').click();
+      }
+      return;
+    }
+
+    // Atajos en editor
+    if (el.editor.classList.contains('hidden')) return;
 
     const mod = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
 
     if (mod && key === 'z') {
       event.preventDefault();
+      clearLassoSelection();
       if (event.shiftKey) redo(historyCallbacks);
       else undo(historyCallbacks);
     } else if (mod && key === 'y') {
       event.preventDefault();
+      clearLassoSelection();
       redo(historyCallbacks);
     } else if (mod && key === 's') {
       event.preventDefault();
       const note = getNote();
       if (note && state.currentUser) syncNoteToCloud(note, false);
-    } else if (!mod && /^[1-5]$/.test(event.key)) {
+    } else if (!mod && key === 'f') {
+      event.preventDefault();
+      toggleFocusMode();
+    } else if (!mod && /^[1-7]$/.test(event.key)) {
       const btn = document.querySelectorAll('.tool-btn[data-tool]')[Number(event.key) - 1];
       if (btn) btn.click();
     }
@@ -295,9 +457,21 @@ function bindKeyboardShortcuts() {
 /* ===== Arranque de la aplicación ===== */
 
 async function init() {
+  applyInitialPreferences();
   initAutoFlush();
-  initEditorGestures();
+  initEditorGestures({
+    onUndo: () => {
+      clearLassoSelection();
+      return undo(historyCallbacks);
+    },
+    onRedo: () => {
+      clearLassoSelection();
+      return redo(historyCallbacks);
+    },
+  });
   initModals();
+  initPagesDrawer();
+  initHomeDropzone((pdfFile) => handlePdfUpload(pdfFile, openNote));
   bindHomeEvents();
   bindEditorEvents();
   bindKeyboardShortcuts();

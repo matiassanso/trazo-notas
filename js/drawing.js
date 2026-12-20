@@ -1,9 +1,26 @@
+import { toast } from './dom.js';
 import { pushAction } from './history.js';
+import {
+  clearLassoSelection,
+  commitSelectionMove,
+  configureLasso,
+  drawLassoPolygon,
+  isPointInLassoBounds,
+  selectStrokesInPolygon,
+  translateActiveSelection,
+} from './lasso.js';
+import { recognizeShape } from './shapes.js';
 import { getNote, state } from './state.js';
 import { isHighlighterTool } from './utils.js';
 
 const ERASER_HIT_THRESHOLD = 0.022;
+const HOLD_SHAPE_DELAY_MS = 450;
+const HOLD_SHAPE_MAX_DRIFT = 0.014;
 const bbCache = new WeakMap();
+
+export function invalidateStrokeBounds(stroke) {
+  bbCache.delete(stroke);
+}
 
 /* ===== Papel de fondo ===== */
 
@@ -273,9 +290,20 @@ function drawIncremental(view, stroke) {
   ctx.restore();
 }
 
+/**
+ * Commit O(1): dibuja únicamente el nuevo trazo sobre la capa persistente de trazos
+ * sin limpiar ni redibujar el resto de la página.
+ */
+export function appendStrokeToView(view, stroke) {
+  if (!view.rendered || !stroke) return;
+  const ctx = view.strokesCtx || view.strokesC.getContext('2d');
+  ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  drawStroke(ctx, stroke, view.w, view.h);
+}
+
 export function redrawStrokes(view, pageData) {
   if (!view.rendered || !pageData) return;
-  const ctx = view.strokesC.getContext('2d');
+  const ctx = view.strokesCtx || view.strokesC.getContext('2d');
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.clearRect(0, 0, view.w, view.h);
   for (const stroke of pageData.strokes || []) {
@@ -363,6 +391,13 @@ function eraseAtPoint(view, point, action, onNoteDirty) {
 /* ===== Eventos de puntero sobre la hoja activa ===== */
 
 export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
+  configureLasso({
+    redrawStrokes,
+    clearActive,
+    invalidateStrokeBounds,
+    onNoteDirty,
+  });
+
   let drawing = false;
   let curStroke = null;
   let rect = null;
@@ -370,6 +405,21 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
   let smoothP = 0.55;
   let eraseAction = null;
   let activePtrId = null;
+
+  // Hold-to-Shape state
+  let holdTimer = null;
+  let holdAnchor = null;
+  let snappedShape = false;
+
+  // rAF preview throttling
+  let previewRaf = null;
+
+  // Lasso state
+  let lassoMode = null; // 'select' | 'drag' | null
+  let lassoPolygon = [];
+  let dragLastPt = null;
+  let dragTotalDx = 0;
+  let dragTotalDy = 0;
 
   const activeTouches = new Set();
   const canvas = view.activeC;
@@ -380,16 +430,63 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
     pressure: event.pointerType === 'pen' ? (event.pressure > 0 ? event.pressure : 0.5) : 0.5,
   });
 
+  function clearHoldTimer() {
+    if (holdTimer !== null) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+  }
+
+  function scheduleHoldShapeCheck(pt) {
+    clearHoldTimer();
+    if (!state.autoShape || !curStroke || isHighlighterTool(curStroke.tool) || snappedShape) return;
+    holdAnchor = { x: pt.x, y: pt.y };
+    holdTimer = setTimeout(() => {
+      holdTimer = null;
+      if (!drawing || !curStroke || snappedShape) return;
+      const shape = recognizeShape(curStroke.points, view.w, view.h);
+      if (!shape) return;
+      curStroke.points = shape.points;
+      snappedShape = true;
+      clearActive(view);
+      view.activeCtx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+      drawStroke(view.activeCtx, curStroke, view.w, view.h);
+      toast(`Forma: ${shape.label}`, 1600);
+    }, HOLD_SHAPE_DELAY_MS);
+  }
+
+  function schedulePreview(drawFn) {
+    if (previewRaf !== null) return;
+    previewRaf = requestAnimationFrame(() => {
+      previewRaf = null;
+      drawFn();
+    });
+  }
+
+  function cancelPreview() {
+    if (previewRaf !== null) {
+      cancelAnimationFrame(previewRaf);
+      previewRaf = null;
+    }
+  }
+
   function abortCurrent() {
+    clearHoldTimer();
+    cancelPreview();
     drawing = false;
     curStroke = null;
+    snappedShape = false;
+    holdAnchor = null;
     rect = null;
     eraseAction = null;
+    lassoMode = null;
+    lassoPolygon = [];
+    dragLastPt = null;
     if (activePtrId !== null && canvas.hasPointerCapture(activePtrId)) {
       try {
         canvas.releasePointerCapture(activePtrId);
       } catch {
-        // Ignorar si la captura ya se liberó
+        // Ignorar
       }
     }
     activePtrId = null;
@@ -420,6 +517,22 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
     rect = canvas.getBoundingClientRect();
     const pt = normalizeEvent(event, rect);
     drawing = true;
+
+    if (state.tool === 'lasso') {
+      if (isPointInLassoBounds(view, pt)) {
+        lassoMode = 'drag';
+        dragLastPt = pt;
+        dragTotalDx = 0;
+        dragTotalDy = 0;
+      } else {
+        clearLassoSelection();
+        lassoMode = 'select';
+        lassoPolygon = [pt];
+      }
+      return;
+    }
+
+    clearLassoSelection();
     lastTime = event.timeStamp || performance.now();
     smoothP = softPressure(pt.pressure);
     pt.pressure = smoothP;
@@ -430,6 +543,7 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
       return;
     }
 
+    snappedShape = false;
     curStroke = {
       tool: state.tool,
       color: state.color,
@@ -449,12 +563,34 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
     event.preventDefault();
     const bounds = rect || canvas.getBoundingClientRect();
 
+    if (state.tool === 'lasso') {
+      const pt = normalizeEvent(event, bounds);
+      if (lassoMode === 'drag' && dragLastPt) {
+        const dx = pt.x - dragLastPt.x;
+        const dy = pt.y - dragLastPt.y;
+        dragLastPt = pt;
+        const moved = translateActiveSelection(dx, dy);
+        dragTotalDx += moved.dx;
+        dragTotalDy += moved.dy;
+      } else if (lassoMode === 'select') {
+        const last = lassoPolygon[lassoPolygon.length - 1];
+        if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 0.005) {
+          lassoPolygon.push(pt);
+          schedulePreview(() => drawLassoPolygon(view, lassoPolygon));
+        }
+      }
+      return;
+    }
+
     if (state.tool === 'eraser') {
       if (eraseAction) eraseAtPoint(view, normalizeEvent(event, bounds), eraseAction, onNoteDirty);
       return;
     }
 
     if (!curStroke) return;
+
+    // Si ya encajó en forma geométrica, mantenerla limpia mientras siga sosteniendo
+    if (snappedShape) return;
 
     const events = event.getCoalescedEvents ? event.getCoalescedEvents() : [event];
     const highlighter = isHighlighterTool(state.tool);
@@ -477,16 +613,25 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
       const velFactor = 1 - Math.min(1, (dist / dt) * 280) * 0.42;
 
       smoothP = smoothP * 0.65 + softPressure(raw.pressure) * (state.stabilizer ? velFactor : 1) * 0.35;
-      pts.push({ x, y, pressure: smoothP });
+      const nextPt = { x, y, pressure: smoothP };
+      pts.push(nextPt);
       added = true;
 
-      if (!highlighter) drawIncremental(view, curStroke);
+      if (!highlighter) {
+        drawIncremental(view, curStroke);
+        if (!holdAnchor || Math.hypot(x - holdAnchor.x, y - holdAnchor.y) > HOLD_SHAPE_MAX_DRIFT) {
+          scheduleHoldShapeCheck(nextPt);
+        }
+      }
     }
 
     if (highlighter && added) {
-      clearActive(view);
-      view.activeCtx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-      drawStroke(view.activeCtx, curStroke, view.w, view.h);
+      schedulePreview(() => {
+        if (!curStroke) return;
+        clearActive(view);
+        view.activeCtx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+        drawStroke(view.activeCtx, curStroke, view.w, view.h);
+      });
     }
   });
 
@@ -494,8 +639,11 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
     if (event.pointerType === 'touch') activeTouches.delete(event.pointerId);
     if (!drawing) return;
 
+    clearHoldTimer();
+    cancelPreview();
     drawing = false;
     rect = null;
+
     if (canvas.hasPointerCapture(event.pointerId)) {
       try {
         canvas.releasePointerCapture(event.pointerId);
@@ -505,20 +653,34 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
     }
     activePtrId = null;
 
+    if (state.tool === 'lasso') {
+      if (lassoMode === 'drag') {
+        commitSelectionMove(dragTotalDx, dragTotalDy);
+      } else if (lassoMode === 'select') {
+        selectStrokesInPolygon(view, lassoPolygon);
+      }
+      lassoMode = null;
+      lassoPolygon = [];
+      dragLastPt = null;
+      return;
+    }
+
     const note = getNote();
     if (state.tool === 'eraser') {
       if (note && eraseAction) pushAction(note, eraseAction);
       eraseAction = null;
     } else if (curStroke && curStroke.points.length > 0 && note) {
-      if (state.stabilizer) beautifyStroke(curStroke);
+      if (state.stabilizer && !snappedShape) beautifyStroke(curStroke);
       const pageData = note.pages[view.index];
       pageData.strokes.push(curStroke);
       pushAction(note, { page: view.index, ops: [{ t: 'a', s: curStroke }] });
-      redrawStrokes(view, pageData);
+      appendStrokeToView(view, curStroke);
       if (onNoteDirty) onNoteDirty(note);
     }
 
     curStroke = null;
+    snappedShape = false;
+    holdAnchor = null;
     clearActive(view);
   }
 

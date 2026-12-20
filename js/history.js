@@ -2,6 +2,15 @@ import { HISTORY_LIMIT } from './config.js';
 import { getNote, state } from './state.js';
 
 const historyByNote = new Map();
+let historyChangeListener = null;
+
+export function onHistoryChange(fn) {
+  historyChangeListener = fn;
+}
+
+function notifyChange() {
+  if (historyChangeListener) historyChangeListener(getHistoryStatus());
+}
 
 function getStack(noteId) {
   let stack = historyByNote.get(noteId);
@@ -12,8 +21,19 @@ function getStack(noteId) {
   return stack;
 }
 
+export function getHistoryStatus() {
+  const note = getNote();
+  if (!note) return { canUndo: false, canRedo: false };
+  const stack = historyByNote.get(note.id);
+  return {
+    canUndo: Boolean(stack && stack.undo.length > 0),
+    canRedo: Boolean(stack && stack.redo.length > 0),
+  };
+}
+
 export function clearNoteHistory(noteId) {
   historyByNote.delete(noteId);
+  notifyChange();
 }
 
 export function renameNoteHistory(oldId, newId) {
@@ -30,6 +50,7 @@ export function pushAction(note, action) {
     stack.undo.shift();
   }
   stack.redo = [];
+  notifyChange();
 }
 
 function removeStroke(strokes, target) {
@@ -37,21 +58,40 @@ function removeStroke(strokes, target) {
   if (index >= 0) strokes.splice(index, 1);
 }
 
-function applyAction(note, action, isUndo, { onRedraw, onDirty }) {
+function translateStroke(stroke, dx, dy) {
+  for (const pt of stroke.points || []) {
+    pt.x = Math.min(1, Math.max(0, pt.x + dx));
+    pt.y = Math.min(1, Math.max(0, pt.y + dy));
+  }
+}
+
+function applyOp(strokes, op, isUndo, onInvalidateStroke) {
+  if (op.t === 'a') {
+    if (isUndo) removeStroke(strokes, op.s);
+    else strokes.push(op.s);
+  } else if (op.t === 'd') {
+    if (isUndo) strokes.splice(op.i, 0, op.s);
+    else removeStroke(strokes, op.s);
+  } else if (op.t === 'm') {
+    translateStroke(op.s, isUndo ? -op.dx : op.dx, isUndo ? -op.dy : op.dy);
+    if (onInvalidateStroke) onInvalidateStroke(op.s);
+  } else if (op.t === 'c') {
+    op.s.color = isUndo ? op.from : op.to;
+  }
+}
+
+function applyAction(note, action, isUndo, { onRedraw, onDirty, onInvalidateStroke }) {
   const page = note.pages[action.page];
   const strokes = page && page.strokes;
   if (!strokes) return;
 
   if (isUndo) {
     for (let i = action.ops.length - 1; i >= 0; i--) {
-      const op = action.ops[i];
-      if (op.t === 'a') removeStroke(strokes, op.s);
-      else strokes.splice(op.i, 0, op.s);
+      applyOp(strokes, action.ops[i], true, onInvalidateStroke);
     }
   } else {
     for (const op of action.ops) {
-      if (op.t === 'a') strokes.push(op.s);
-      else removeStroke(strokes, op.s);
+      applyOp(strokes, op, false, onInvalidateStroke);
     }
   }
 
@@ -62,20 +102,28 @@ function applyAction(note, action, isUndo, { onRedraw, onDirty }) {
 
 export function undo(callbacks) {
   const note = getNote();
-  if (!note) return;
+  if (!note) return false;
   const stack = getStack(note.id);
   const action = stack.undo.pop();
-  if (!action) return;
+  if (!action) return false;
   applyAction(note, action, true, callbacks);
   stack.redo.push(action);
+  notifyChange();
+  return true;
 }
 
 export function redo(callbacks) {
   const note = getNote();
-  if (!note) return;
+  if (!note) return false;
   const stack = getStack(note.id);
   const action = stack.redo.pop();
-  if (!action) return;
+  if (!action) return false;
   applyAction(note, action, false, callbacks);
   stack.undo.push(action);
+  notifyChange();
+  return true;
+}
+
+export function refreshHistoryUi() {
+  notifyChange();
 }
