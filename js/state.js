@@ -14,6 +14,7 @@ export const state = {
   palmOnly: false,
   stabilizer: true,
   autoShape: true,
+  scribbleToText: false,
   focusMode: false,
   twoFingerActive: false,
   pdfDoc: null,

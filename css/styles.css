@@ -882,11 +882,47 @@ dialog.modal::backdrop {
 
 .pen-dock-wrap {
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
+  gap: 5px;
   padding: 7px 10px 4px;
   background: var(--bg);
   z-index: 19;
+}
+
+.scribble-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 12px;
+  border-radius: 999px;
+  background: rgba(194, 168, 120, 0.14);
+  border: 1px solid rgba(194, 168, 120, 0.45);
+  color: var(--accent-h);
+  font-size: 0.74rem;
+  font-weight: 600;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.scribble-pill-btn {
+  border: 1px solid rgba(252, 251, 248, 0.18);
+  border-radius: 999px;
+  background: rgba(28, 27, 25, 0.75);
+  color: var(--text);
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 2px 9px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.scribble-pill-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 
 .pen-dock {

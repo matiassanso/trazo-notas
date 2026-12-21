@@ -13,6 +13,7 @@ const DEFAULT_PREFS = {
   stabilizer: true,
   palmOnly: false,
   autoShape: true,
+  scribbleToText: false,
   sortBy: 'recent',
 };
 

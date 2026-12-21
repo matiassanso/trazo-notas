@@ -9,30 +9,31 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=20261220e" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261220f" />
   <script type="importmap">
     {
       "imports": {
-        "./js/config.js": "./js/config.js?v=20261220e",
-        "./js/dom.js": "./js/dom.js?v=20261220e",
-        "./js/drawing.js": "./js/drawing.js?v=20261220e",
-        "./js/editor.js": "./js/editor.js?v=20261220e",
-        "./js/elements.js": "./js/elements.js?v=20261220e",
-        "./js/firebase.js": "./js/firebase.js?v=20261220e",
-        "./js/history.js": "./js/history.js?v=20261220e",
-        "./js/lasso.js": "./js/lasso.js?v=20261220e",
-        "./js/main.js": "./js/main.js?v=20261220e",
-        "./js/notes.js": "./js/notes.js?v=20261220e",
-        "./js/pages-drawer.js": "./js/pages-drawer.js?v=20261220e",
-        "./js/pdf.js": "./js/pdf.js?v=20261220e",
-        "./js/prefs.js": "./js/prefs.js?v=20261220e",
-        "./js/ruler.js": "./js/ruler.js?v=20261220e",
-        "./js/shapes.js": "./js/shapes.js?v=20261220e",
-        "./js/state.js": "./js/state.js?v=20261220e",
-        "./js/storage.js": "./js/storage.js?v=20261220e",
-        "./js/tabs.js": "./js/tabs.js?v=20261220e",
-        "./js/ui.js": "./js/ui.js?v=20261220e",
-        "./js/utils.js": "./js/utils.js?v=20261220e"
+        "./js/config.js": "./js/config.js?v=20261220f",
+        "./js/dom.js": "./js/dom.js?v=20261220f",
+        "./js/drawing.js": "./js/drawing.js?v=20261220f",
+        "./js/editor.js": "./js/editor.js?v=20261220f",
+        "./js/elements.js": "./js/elements.js?v=20261220f",
+        "./js/firebase.js": "./js/firebase.js?v=20261220f",
+        "./js/handwriting.js": "./js/handwriting.js?v=20261220f",
+        "./js/history.js": "./js/history.js?v=20261220f",
+        "./js/lasso.js": "./js/lasso.js?v=20261220f",
+        "./js/main.js": "./js/main.js?v=20261220f",
+        "./js/notes.js": "./js/notes.js?v=20261220f",
+        "./js/pages-drawer.js": "./js/pages-drawer.js?v=20261220f",
+        "./js/pdf.js": "./js/pdf.js?v=20261220f",
+        "./js/prefs.js": "./js/prefs.js?v=20261220f",
+        "./js/ruler.js": "./js/ruler.js?v=20261220f",
+        "./js/shapes.js": "./js/shapes.js?v=20261220f",
+        "./js/state.js": "./js/state.js?v=20261220f",
+        "./js/storage.js": "./js/storage.js?v=20261220f",
+        "./js/tabs.js": "./js/tabs.js?v=20261220f",
+        "./js/ui.js": "./js/ui.js?v=20261220f",
+        "./js/utils.js": "./js/utils.js?v=20261220f"
       }
     }
   </script>
@@ -307,6 +308,7 @@
         <span class="editor-menu-label">Escritura</span>
         <button id="btn-stab" class="tool-btn active menu-full" type="button" aria-pressed="true">Letra fluida: ON</button>
         <button id="btn-shape" class="tool-btn active menu-full" type="button" aria-pressed="true" title="Mantené quieto el trazo al final para formar líneas, círculos, rectángulos o triángulos">Formas: ON</button>
+        <button id="btn-scribble" class="tool-btn menu-full" type="button" aria-pressed="false" title="Convierte tu escritura con lápiz automáticamente a letra de texto a máquina">Lápiz a texto: OFF</button>
         <button id="btn-palm" class="tool-btn menu-full" type="button" aria-pressed="false">Solo lápiz: OFF</button>
       </div>
 
@@ -422,6 +424,12 @@
           </label>
         </div>
       </div>
+
+      <div id="scribble-pill" class="scribble-pill hidden" role="status" aria-live="polite">
+        <span id="scribble-pill-text">✎→T Lápiz a texto activo</span>
+        <button id="btn-scribble-now" class="scribble-pill-btn hidden" type="button">Convertir ahora</button>
+        <button id="btn-scribble-off" class="scribble-pill-btn" type="button" title="Desactivar Lápiz a texto">Salir</button>
+      </div>
     </div>
 
     <div id="scroll">
@@ -477,6 +485,6 @@
 
   <div id="toast" class="hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/main.js?v=20261220e"></script>
+  <script type="module" src="./js/main.js?v=20261220f"></script>
 </body>
 </html>

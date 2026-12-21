@@ -1,4 +1,5 @@
 import { toast } from './dom.js';
+import { convertStrokesToText } from './handwriting.js';
 import { pushAction } from './history.js';
 import { getNote, state } from './state.js';
 
@@ -216,6 +217,35 @@ function deleteSelection() {
   clearLassoSelection();
 }
 
+async function convertSelectionToText(triggerBtn) {
+  if (!selection) return;
+  const { view, pageIndex, strokes } = selection;
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = 'Leyendo…';
+  }
+  try {
+    const res = await convertStrokesToText(view, pageIndex, strokes, { allowAppend: false });
+    if (res && res.converted) {
+      clearLassoSelection();
+      toast(`Convertido a texto: "${res.text.slice(0, 34)}${res.text.length > 34 ? '…' : ''}"`, 2200);
+    } else {
+      toast('No se reconoció texto en esa selección', 2400);
+      if (triggerBtn) {
+        triggerBtn.disabled = false;
+        triggerBtn.textContent = 'A texto';
+      }
+    }
+  } catch (err) {
+    console.error(err);
+    toast('No se pudo convertir a texto');
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = 'A texto';
+    }
+  }
+}
+
 function createActionBar() {
   removeActionBar();
   if (!selection) return;
@@ -240,6 +270,13 @@ function createActionBar() {
     swatchesWrap.appendChild(sw);
   }
 
+  const toTextBtn = document.createElement('button');
+  toTextBtn.type = 'button';
+  toTextBtn.className = 'btn btn-sm btn-primary';
+  toTextBtn.textContent = 'A texto';
+  toTextBtn.title = 'Convertir escritura a texto a máquina';
+  toTextBtn.addEventListener('click', () => convertSelectionToText(toTextBtn));
+
   const dupBtn = document.createElement('button');
   dupBtn.type = 'button';
   dupBtn.className = 'btn btn-sm';
@@ -252,7 +289,7 @@ function createActionBar() {
   delBtn.textContent = 'Borrar';
   delBtn.addEventListener('click', deleteSelection);
 
-  bar.append(swatchesWrap, dupBtn, delBtn);
+  bar.append(swatchesWrap, toTextBtn, dupBtn, delBtn);
   selection.view.stage.appendChild(bar);
   actionBar = bar;
 }
