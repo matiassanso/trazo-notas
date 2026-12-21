@@ -924,6 +924,7 @@ dialog.modal::backdrop {
 }
 
 .dock-btn {
+  position: relative;
   display: inline-grid;
   place-items: center;
   width: 34px;
@@ -937,6 +938,19 @@ dialog.modal::backdrop {
   cursor: pointer;
   flex-shrink: 0;
   transition: background 0.14s, border-color 0.14s, color 0.14s, transform 0.1s;
+}
+
+.pen-color-dot {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1C1B19;
+  border: 1.5px solid #1C1B19;
+  box-shadow: 0 0 0 1px rgba(252, 251, 248, 0.55);
+  pointer-events: none;
 }
 
 .dock-btn:hover:not(:disabled) {

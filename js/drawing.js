@@ -91,10 +91,14 @@ function softPressure(pressure) {
   return Math.pow(Math.min(1, Math.max(0.05, pressure)), 0.45);
 }
 
+function isUniformPen(tool) {
+  return tool === 'pen-uniform' || tool === 'pen-uniform-2';
+}
+
 function penWidth(tool, width, pressure, scale = 1) {
   const effectiveScale = scale || 1;
   const p = Math.min(1, Math.max(0.08, pressure || 0.55));
-  if (tool === 'pen-uniform') {
+  if (isUniformPen(tool)) {
     return Math.max(1, width * 0.0028 * effectiveScale * (0.76 + p * 0.3));
   }
   return Math.max(0.85, width * 0.0045 * effectiveScale * (0.34 + p * 0.98));
@@ -275,7 +279,7 @@ export function drawStroke(ctx, stroke, width, height) {
     ctx.moveTo(x0, y0);
     ctx.lineTo(x1, y1);
     ctx.stroke();
-  } else if (stroke.tool === 'pen-uniform' && !state.stabilizer) {
+  } else if (isUniformPen(stroke.tool) && !state.stabilizer) {
     ctx.lineWidth = penWidth('pen-uniform', width, 0.55, widthScale);
     ctx.beginPath();
     smoothPath(ctx, pts, width, height);
