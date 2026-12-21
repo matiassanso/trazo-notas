@@ -1,6 +1,7 @@
 import { el, toast } from './dom.js';
 import { attachDrawing, clearActive, drawPaper, redrawStrokes } from './drawing.js';
 import { attachElementsLayer, clearElementSelection, renderPageElements } from './elements.js';
+import { cancelScribbleQueue } from './handwriting.js';
 import { clearNoteHistory, pushAction, refreshHistoryUi } from './history.js';
 import { clearLassoSelection } from './lasso.js';
 import { loadPdfDoc } from './pdf.js';
@@ -218,6 +219,7 @@ export async function openNote(noteId) {
   }
 
   clearLassoSelection();
+  cancelScribbleQueue();
   toggleFocusMode(false);
 
   if (!Array.isArray(note.pages) || !note.pages.length) {
@@ -297,6 +299,7 @@ export async function closeEditor() {
   saveActiveTabViewport();
   clearLassoSelection();
   clearElementSelection();
+  cancelScribbleQueue();
   hideRuler();
   toggleFocusMode(false);
   flushSaves();

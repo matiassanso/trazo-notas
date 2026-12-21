@@ -1,4 +1,5 @@
 import { toast } from './dom.js';
+import { pauseScribbleTimer, queueScribbleStroke } from './handwriting.js';
 import { pushAction } from './history.js';
 import {
   clearLassoSelection,
@@ -484,6 +485,7 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
     clearHoldTimer();
     if (
       !state.autoShape ||
+      state.scribbleToText ||
       !curStroke ||
       isHighlighterTool(curStroke.tool) ||
       isStraightPen(curStroke.tool) ||
@@ -586,6 +588,7 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
     }
 
     clearLassoSelection();
+    pauseScribbleTimer();
     lastTime = event.timeStamp || performance.now();
 
     if (state.tool === 'eraser') {
@@ -765,6 +768,9 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
       pushAction(note, { page: view.index, ops: [{ t: 'a', s: curStroke }] });
       appendStrokeToView(view, curStroke);
       if (onNoteDirty) onNoteDirty(note);
+      if (state.scribbleToText && !snappedShape && !lockedRulerEdge) {
+        queueScribbleStroke(view, curStroke);
+      }
     }
 
     curStroke = null;

@@ -37,6 +37,12 @@ import {
   syncNoteToCloud,
   waitAuthReady,
 } from './firebase.js';
+import {
+  cancelScribbleQueue,
+  configureHandwriting,
+  flushScribbleQueue,
+  isScribblePenTool,
+} from './handwriting.js';
 import { onHistoryChange, redo, undo } from './history.js';
 import { applyColorToActiveLasso, clearLassoSelection } from './lasso.js';
 import {
@@ -148,6 +154,30 @@ configurePagesDrawer({
 
 configureElements({
   onNoteDirty: markDirty,
+});
+
+function updateScribblePill({ active = state.scribbleToText, pending = 0, converting = false } = {}) {
+  if (!el.scribblePill) return;
+  el.scribblePill.classList.toggle('hidden', !active);
+  if (!active) return;
+
+  if (converting) {
+    el.scribblePillText.textContent = '✎→T Convirtiendo a texto…';
+    el.scribbleNowBtn.classList.add('hidden');
+  } else if (pending > 0) {
+    el.scribblePillText.textContent = '✎→T Escribiendo… se pasará a texto al pausar';
+    el.scribbleNowBtn.classList.remove('hidden');
+  } else {
+    el.scribblePillText.textContent = '✎→T Lápiz a texto activo · escribí con el lápiz';
+    el.scribbleNowBtn.classList.add('hidden');
+  }
+}
+
+configureHandwriting({
+  redrawStrokes,
+  renderElements: renderPageElements,
+  onNoteDirty: markDirty,
+  onStatusChange: updateScribblePill,
 });
 
 const historyCallbacks = {
@@ -527,11 +557,38 @@ function selectTool(toolName, { persist = true } = {}) {
   if (persist) savePrefs({ tool: toolName });
 }
 
+function setScribbleToText(enabled, { notify = true } = {}) {
+  state.scribbleToText = Boolean(enabled);
+  el.scribbleBtn.textContent = state.scribbleToText ? 'Lápiz a texto: ON' : 'Lápiz a texto: OFF';
+  el.scribbleBtn.classList.toggle('active', state.scribbleToText);
+  el.scribbleBtn.setAttribute('aria-pressed', String(state.scribbleToText));
+  savePrefs({ scribbleToText: state.scribbleToText });
+
+  if (!state.scribbleToText) {
+    cancelScribbleQueue();
+  } else {
+    updateScribblePill({ active: true, pending: 0, converting: false });
+    if (!isScribblePenTool(state.tool)) {
+      selectTool('pen-uniform', { persist: false });
+    }
+  }
+
+  if (notify) {
+    toast(
+      state.scribbleToText
+        ? 'Lápiz a texto activado: escribí con el lápiz y al pausar se convierte a texto'
+        : 'Lápiz a texto desactivado',
+      2800,
+    );
+  }
+}
+
 function applyInitialPreferences() {
   const prefs = loadPrefs();
   state.stabilizer = prefs.stabilizer;
   state.palmOnly = prefs.palmOnly;
   state.autoShape = prefs.autoShape;
+  state.scribbleToText = Boolean(prefs.scribbleToText);
   state.sortBy = prefs.sortBy || 'recent';
 
   el.sortNotes.value = state.sortBy;
@@ -543,6 +600,11 @@ function applyInitialPreferences() {
   el.shapeBtn.textContent = state.autoShape ? 'Formas: ON' : 'Formas: OFF';
   el.shapeBtn.classList.toggle('active', state.autoShape);
   el.shapeBtn.setAttribute('aria-pressed', String(state.autoShape));
+
+  el.scribbleBtn.textContent = state.scribbleToText ? 'Lápiz a texto: ON' : 'Lápiz a texto: OFF';
+  el.scribbleBtn.classList.toggle('active', state.scribbleToText);
+  el.scribbleBtn.setAttribute('aria-pressed', String(state.scribbleToText));
+  updateScribblePill({ active: state.scribbleToText, pending: 0, converting: false });
 
   el.palmBtn.textContent = state.palmOnly ? 'Solo lápiz: ON' : 'Solo lápiz: OFF';
   el.palmBtn.classList.toggle('active', state.palmOnly);
@@ -732,10 +794,12 @@ function bindEditorEvents() {
 
   el.undoBtn.addEventListener('click', () => {
     clearLassoSelection();
+    cancelScribbleQueue();
     undo(historyCallbacks);
   });
   el.redoBtn.addEventListener('click', () => {
     clearLassoSelection();
+    cancelScribbleQueue();
     redo(historyCallbacks);
   });
 
@@ -759,6 +823,20 @@ function bindEditorEvents() {
         ? 'Auto-formas activadas: sostené el trazo al final para perfeccionarlo'
         : 'Auto-formas desactivadas',
     );
+  });
+
+  el.scribbleBtn.addEventListener('click', () => {
+    const next = !state.scribbleToText;
+    setScribbleToText(next);
+    if (next) closeEditorMenu();
+  });
+
+  el.scribbleNowBtn.addEventListener('click', () => {
+    flushScribbleQueue();
+  });
+
+  el.scribbleOffBtn.addEventListener('click', () => {
+    setScribbleToText(false);
   });
 
   el.palmBtn.addEventListener('click', () => {
