@@ -490,6 +490,13 @@ function syncWidthUi(widthScale) {
   });
 }
 
+function syncPenColorDots() {
+  document.querySelectorAll('.pen-color-dot[data-pen-dot]').forEach((dot) => {
+    const preset = getPresetForTool(dot.dataset.penDot);
+    dot.style.background = preset.color;
+  });
+}
+
 function selectTool(toolName, { persist = true } = {}) {
   clearLassoSelection();
   state.tool = toolName;
@@ -507,6 +514,7 @@ function selectTool(toolName, { persist = true } = {}) {
   if (
     toolName === 'pen-pressure' ||
     toolName === 'pen-uniform' ||
+    toolName === 'pen-uniform-2' ||
     toolName === 'pen-straight' ||
     toolName === 'highlighter-free' ||
     toolName === 'highlighter-straight'
@@ -543,6 +551,7 @@ function applyInitialPreferences() {
 
   syncColorUi(prefs.penColor);
   syncWidthUi(prefs.penWidth);
+  syncPenColorDots();
   selectTool('pan', { persist: false });
 }
 
@@ -707,6 +716,7 @@ function bindEditorEvents() {
       syncColorUi(color);
       if (!applyColorToActiveLasso(color)) {
         updateToolPreset(state.tool, { color });
+        syncPenColorDots();
       }
     });
   });
@@ -716,6 +726,7 @@ function bindEditorEvents() {
     syncColorUi(color);
     if (!applyColorToActiveLasso(color)) {
       updateToolPreset(state.tool, { color });
+      syncPenColorDots();
     }
   });
 
@@ -825,6 +836,7 @@ const TOOL_SHORTCUTS = {
   6: 'eraser',
   7: 'lasso',
   8: 'pan',
+  9: 'pen-uniform-2',
 };
 
 function bindKeyboardShortcuts() {

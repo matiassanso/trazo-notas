@@ -9,30 +9,30 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=20261220d" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261220e" />
   <script type="importmap">
     {
       "imports": {
-        "./js/config.js": "./js/config.js?v=20261220d",
-        "./js/dom.js": "./js/dom.js?v=20261220d",
-        "./js/drawing.js": "./js/drawing.js?v=20261220d",
-        "./js/editor.js": "./js/editor.js?v=20261220d",
-        "./js/elements.js": "./js/elements.js?v=20261220d",
-        "./js/firebase.js": "./js/firebase.js?v=20261220d",
-        "./js/history.js": "./js/history.js?v=20261220d",
-        "./js/lasso.js": "./js/lasso.js?v=20261220d",
-        "./js/main.js": "./js/main.js?v=20261220d",
-        "./js/notes.js": "./js/notes.js?v=20261220d",
-        "./js/pages-drawer.js": "./js/pages-drawer.js?v=20261220d",
-        "./js/pdf.js": "./js/pdf.js?v=20261220d",
-        "./js/prefs.js": "./js/prefs.js?v=20261220d",
-        "./js/ruler.js": "./js/ruler.js?v=20261220d",
-        "./js/shapes.js": "./js/shapes.js?v=20261220d",
-        "./js/state.js": "./js/state.js?v=20261220d",
-        "./js/storage.js": "./js/storage.js?v=20261220d",
-        "./js/tabs.js": "./js/tabs.js?v=20261220d",
-        "./js/ui.js": "./js/ui.js?v=20261220d",
-        "./js/utils.js": "./js/utils.js?v=20261220d"
+        "./js/config.js": "./js/config.js?v=20261220e",
+        "./js/dom.js": "./js/dom.js?v=20261220e",
+        "./js/drawing.js": "./js/drawing.js?v=20261220e",
+        "./js/editor.js": "./js/editor.js?v=20261220e",
+        "./js/elements.js": "./js/elements.js?v=20261220e",
+        "./js/firebase.js": "./js/firebase.js?v=20261220e",
+        "./js/history.js": "./js/history.js?v=20261220e",
+        "./js/lasso.js": "./js/lasso.js?v=20261220e",
+        "./js/main.js": "./js/main.js?v=20261220e",
+        "./js/notes.js": "./js/notes.js?v=20261220e",
+        "./js/pages-drawer.js": "./js/pages-drawer.js?v=20261220e",
+        "./js/pdf.js": "./js/pdf.js?v=20261220e",
+        "./js/prefs.js": "./js/prefs.js?v=20261220e",
+        "./js/ruler.js": "./js/ruler.js?v=20261220e",
+        "./js/shapes.js": "./js/shapes.js?v=20261220e",
+        "./js/state.js": "./js/state.js?v=20261220e",
+        "./js/storage.js": "./js/storage.js?v=20261220e",
+        "./js/tabs.js": "./js/tabs.js?v=20261220e",
+        "./js/ui.js": "./js/ui.js?v=20261220e",
+        "./js/utils.js": "./js/utils.js?v=20261220e"
       }
     }
   </script>
@@ -347,11 +347,20 @@
             </svg>
           </button>
 
-          <button class="dock-btn tool-btn" data-tool="pen-uniform" type="button" aria-pressed="false" title="Bolígrafo uniforme (Atajo: 2)" aria-label="Bolígrafo">
+          <button class="dock-btn tool-btn" data-tool="pen-uniform" type="button" aria-pressed="false" title="Bolígrafo uniforme 1 (Atajo: 2)" aria-label="Bolígrafo 1">
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L8 19l-4.5 1.5L5 16 17.5 3.5Z" />
               <path d="m14.5 6.5 3 3" />
             </svg>
+            <span class="pen-color-dot" data-pen-dot="pen-uniform" aria-hidden="true"></span>
+          </button>
+
+          <button class="dock-btn tool-btn" data-tool="pen-uniform-2" type="button" aria-pressed="false" title="Bolígrafo uniforme 2 (Atajo: 9)" aria-label="Bolígrafo 2">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L8 19l-4.5 1.5L5 16 17.5 3.5Z" />
+              <path d="m14.5 6.5 3 3" />
+            </svg>
+            <span class="pen-color-dot" data-pen-dot="pen-uniform-2" aria-hidden="true"></span>
           </button>
 
           <button class="dock-btn tool-btn" data-tool="pen-straight" type="button" aria-pressed="false" title="Bolígrafo recto (Atajo: 3)" aria-label="Bolígrafo recto">
@@ -468,6 +477,6 @@
 
   <div id="toast" class="hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/main.js?v=20261220d"></script>
+  <script type="module" src="./js/main.js?v=20261220e"></script>
 </body>
 </html>

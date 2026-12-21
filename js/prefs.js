@@ -6,6 +6,8 @@ const DEFAULT_PREFS = {
   tool: 'pan',
   penColor: '#1C1B19',
   penWidth: 0.55,
+  pen2Color: '#2563eb',
+  pen2Width: 0.55,
   hlColor: '#facc15',
   hlWidth: 1,
   stabilizer: true,
@@ -49,6 +51,9 @@ export function getPresetForTool(tool) {
   if (isHighlighterTool(tool)) {
     return { color: prefs.hlColor, widthScale: prefs.hlWidth };
   }
+  if (tool === 'pen-uniform-2') {
+    return { color: prefs.pen2Color, widthScale: prefs.pen2Width };
+  }
   return { color: prefs.penColor, widthScale: prefs.penWidth };
 }
 
@@ -57,6 +62,11 @@ export function updateToolPreset(tool, patch) {
     savePrefs({
       ...(patch.color !== undefined ? { hlColor: patch.color } : {}),
       ...(patch.widthScale !== undefined ? { hlWidth: patch.widthScale } : {}),
+    });
+  } else if (tool === 'pen-uniform-2') {
+    savePrefs({
+      ...(patch.color !== undefined ? { pen2Color: patch.color } : {}),
+      ...(patch.widthScale !== undefined ? { pen2Width: patch.widthScale } : {}),
     });
   } else if (tool === 'pen-pressure' || tool === 'pen-uniform' || tool === 'pen-straight') {
     savePrefs({
