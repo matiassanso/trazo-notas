@@ -1,6 +1,7 @@
 import { PDFLIB_VER, PDFJS_VER } from './config.js';
 import { setBusy, toast } from './dom.js';
 import { drawPaper, drawStroke } from './drawing.js';
+import { drawElementsToCanvas } from './elements.js';
 import { getNote } from './state.js';
 import { flushSaves } from './storage.js';
 import {
@@ -158,6 +159,13 @@ export async function buildPdfBlob() {
       const bg = makeCanvas(width, height);
       drawPaper(bg.getContext('2d'), bg.width, bg.height, note.paperTemplate || 'plain');
       page.drawImage(await embedCanvas(bg), { x: 0, y: 0, width, height });
+    }
+
+    const elements = pageData.elements || [];
+    if (elements.length) {
+      const elCanvas = makeCanvas(width, height);
+      await drawElementsToCanvas(elCanvas.getContext('2d'), elements, elCanvas.width, elCanvas.height);
+      page.drawImage(await embedCanvas(elCanvas), { x: 0, y: 0, width, height });
     }
 
     const highlighters = strokes.filter((s) => isHighlighterTool(s.tool));

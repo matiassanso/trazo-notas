@@ -9,29 +9,30 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=20261220c" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261220d" />
   <script type="importmap">
     {
       "imports": {
-        "./js/config.js": "./js/config.js?v=20261220c",
-        "./js/dom.js": "./js/dom.js?v=20261220c",
-        "./js/drawing.js": "./js/drawing.js?v=20261220c",
-        "./js/editor.js": "./js/editor.js?v=20261220c",
-        "./js/firebase.js": "./js/firebase.js?v=20261220c",
-        "./js/history.js": "./js/history.js?v=20261220c",
-        "./js/lasso.js": "./js/lasso.js?v=20261220c",
-        "./js/main.js": "./js/main.js?v=20261220c",
-        "./js/notes.js": "./js/notes.js?v=20261220c",
-        "./js/pages-drawer.js": "./js/pages-drawer.js?v=20261220c",
-        "./js/pdf.js": "./js/pdf.js?v=20261220c",
-        "./js/prefs.js": "./js/prefs.js?v=20261220c",
-        "./js/ruler.js": "./js/ruler.js?v=20261220c",
-        "./js/shapes.js": "./js/shapes.js?v=20261220c",
-        "./js/state.js": "./js/state.js?v=20261220c",
-        "./js/storage.js": "./js/storage.js?v=20261220c",
-        "./js/tabs.js": "./js/tabs.js?v=20261220c",
-        "./js/ui.js": "./js/ui.js?v=20261220c",
-        "./js/utils.js": "./js/utils.js?v=20261220c"
+        "./js/config.js": "./js/config.js?v=20261220d",
+        "./js/dom.js": "./js/dom.js?v=20261220d",
+        "./js/drawing.js": "./js/drawing.js?v=20261220d",
+        "./js/editor.js": "./js/editor.js?v=20261220d",
+        "./js/elements.js": "./js/elements.js?v=20261220d",
+        "./js/firebase.js": "./js/firebase.js?v=20261220d",
+        "./js/history.js": "./js/history.js?v=20261220d",
+        "./js/lasso.js": "./js/lasso.js?v=20261220d",
+        "./js/main.js": "./js/main.js?v=20261220d",
+        "./js/notes.js": "./js/notes.js?v=20261220d",
+        "./js/pages-drawer.js": "./js/pages-drawer.js?v=20261220d",
+        "./js/pdf.js": "./js/pdf.js?v=20261220d",
+        "./js/prefs.js": "./js/prefs.js?v=20261220d",
+        "./js/ruler.js": "./js/ruler.js?v=20261220d",
+        "./js/shapes.js": "./js/shapes.js?v=20261220d",
+        "./js/state.js": "./js/state.js?v=20261220d",
+        "./js/storage.js": "./js/storage.js?v=20261220d",
+        "./js/tabs.js": "./js/tabs.js?v=20261220d",
+        "./js/ui.js": "./js/ui.js?v=20261220d",
+        "./js/utils.js": "./js/utils.js?v=20261220d"
       }
     }
   </script>
@@ -170,6 +171,42 @@
           </svg>
         </button>
 
+        <button class="gn-icon-btn tool-btn" data-tool="text" type="button" aria-pressed="false" title="Texto: tocá la hoja para escribir (Atajo: T)" aria-label="Texto">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="2.5" />
+            <line x1="8" y1="9" x2="16" y2="9" />
+            <line x1="12" y1="9" x2="12" y2="17" />
+          </svg>
+        </button>
+
+        <button id="btn-sticky" class="gn-icon-btn" type="button" title="Agregar nota adhesiva (Post-it)" aria-label="Post-it">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 4h14a1 1 0 0 1 1 1v10l-5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z" />
+            <path d="M15 20v-5h5" />
+            <line x1="8" y1="9" x2="15" y2="9" />
+            <line x1="8" y1="13" x2="12" y2="13" />
+          </svg>
+        </button>
+
+        <button id="btn-stickers" class="gn-icon-btn" type="button" aria-haspopup="menu" aria-expanded="false" title="Insertar stickers y etiquetas" aria-label="Stickers">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="9" cy="10" r="1" fill="currentColor" stroke="none" />
+            <circle cx="15" cy="10" r="1" fill="currentColor" stroke="none" />
+            <path d="M8.5 14.5c1 1.5 2.2 2 3.5 2s2.5-.5 3.5-2" />
+          </svg>
+        </button>
+
+        <button id="btn-image" class="gn-icon-btn" type="button" title="Insertar imagen (o pegá con Ctrl+V)" aria-label="Imagen">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+            <circle cx="9" cy="9.5" r="1.5" />
+            <path d="m20.5 15.5-4.5-4.5-6.5 6.5" />
+            <path d="m11 16-2.5-2.5L4 18" />
+          </svg>
+        </button>
+        <input id="image-input" type="file" accept="image/*" class="hidden" />
+
         <button id="btn-ruler" class="gn-icon-btn" type="button" aria-pressed="false" title="Regla interactiva (Atajo: R)" aria-label="Regla">
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M16.2 3.8 20.2 7.8 7.8 20.2 3.8 16.2 16.2 3.8Z" />
@@ -179,6 +216,9 @@
           </svg>
         </button>
       </div>
+
+      <!-- Menú compacto de Stickers y Post-its -->
+      <div id="sticker-menu" class="sticker-menu hidden" popover="auto" role="menu" aria-label="Stickers y Post-its"></div>
 
       <div class="topbar-right">
         <span id="sync-pill" class="pill hide-sm">Solo local</span>
@@ -428,6 +468,6 @@
 
   <div id="toast" class="hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/main.js?v=20261220c"></script>
+  <script type="module" src="./js/main.js?v=20261220d"></script>
 </body>
 </html>

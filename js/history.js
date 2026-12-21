@@ -53,9 +53,9 @@ export function pushAction(note, action) {
   notifyChange();
 }
 
-function removeStroke(strokes, target) {
-  const index = strokes.indexOf(target);
-  if (index >= 0) strokes.splice(index, 1);
+function removeItem(arr, target) {
+  const index = arr.indexOf(target);
+  if (index >= 0) arr.splice(index, 1);
 }
 
 function translateStroke(stroke, dx, dy) {
@@ -65,38 +65,70 @@ function translateStroke(stroke, dx, dy) {
   }
 }
 
-function applyOp(strokes, op, isUndo, onInvalidateStroke) {
+function applyOp(page, op, isUndo, onInvalidateStroke) {
+  const strokes = page.strokes || (page.strokes = []);
+  const elements = page.elements || (page.elements = []);
+
   if (op.t === 'a') {
-    if (isUndo) removeStroke(strokes, op.s);
+    if (isUndo) removeItem(strokes, op.s);
     else strokes.push(op.s);
-  } else if (op.t === 'd') {
+    return 'stroke';
+  }
+  if (op.t === 'd') {
     if (isUndo) strokes.splice(op.i, 0, op.s);
-    else removeStroke(strokes, op.s);
-  } else if (op.t === 'm') {
+    else removeItem(strokes, op.s);
+    return 'stroke';
+  }
+  if (op.t === 'm') {
     translateStroke(op.s, isUndo ? -op.dx : op.dx, isUndo ? -op.dy : op.dy);
     if (onInvalidateStroke) onInvalidateStroke(op.s);
-  } else if (op.t === 'c') {
-    op.s.color = isUndo ? op.from : op.to;
+    return 'stroke';
   }
+  if (op.t === 'c') {
+    op.s.color = isUndo ? op.from : op.to;
+    return 'stroke';
+  }
+  if (op.t === 'ea') {
+    if (isUndo) removeItem(elements, op.el);
+    else elements.push(op.el);
+    return 'element';
+  }
+  if (op.t === 'ed') {
+    if (isUndo) elements.splice(op.i, 0, op.el);
+    else removeItem(elements, op.el);
+    return 'element';
+  }
+  if (op.t === 'em') {
+    Object.assign(op.el, isUndo ? op.before : op.after);
+    return 'element';
+  }
+  return null;
 }
 
-function applyAction(note, action, isUndo, { onRedraw, onDirty, onInvalidateStroke }) {
+function applyAction(note, action, isUndo, { onRedraw, onElementsChanged, onDirty, onInvalidateStroke }) {
   const page = note.pages[action.page];
-  const strokes = page && page.strokes;
-  if (!strokes) return;
+  if (!page) return;
+
+  let touchedStrokes = false;
+  let touchedElements = false;
 
   if (isUndo) {
     for (let i = action.ops.length - 1; i >= 0; i--) {
-      applyOp(strokes, action.ops[i], true, onInvalidateStroke);
+      const kind = applyOp(page, action.ops[i], true, onInvalidateStroke);
+      if (kind === 'stroke') touchedStrokes = true;
+      else if (kind === 'element') touchedElements = true;
     }
   } else {
     for (const op of action.ops) {
-      applyOp(strokes, op, false, onInvalidateStroke);
+      const kind = applyOp(page, op, false, onInvalidateStroke);
+      if (kind === 'stroke') touchedStrokes = true;
+      else if (kind === 'element') touchedElements = true;
     }
   }
 
   const view = state.views[action.page];
-  if (view && onRedraw) onRedraw(view, page);
+  if (view && touchedStrokes && onRedraw) onRedraw(view, page);
+  if (view && touchedElements && onElementsChanged) onElementsChanged(view, page);
   if (onDirty) onDirty(note);
 }
 
