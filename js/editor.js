@@ -1,5 +1,6 @@
 import { el, toast } from './dom.js';
 import { attachDrawing, clearActive, drawPaper, redrawStrokes } from './drawing.js';
+import { attachElementsLayer, clearElementSelection, renderPageElements } from './elements.js';
 import { clearNoteHistory, pushAction, refreshHistoryUi } from './history.js';
 import { clearLassoSelection } from './lasso.js';
 import { loadPdfDoc } from './pdf.js';
@@ -109,6 +110,7 @@ export async function renderPage(view, myId) {
   if (myId !== renderId || !view.rendered) return;
   clearActive(view);
   redrawStrokes(view, note.pages[view.index]);
+  renderPageElements(view, note.pages[view.index]);
 }
 
 export function createPageView(pageData, index, w, dpr) {
@@ -144,6 +146,7 @@ export function createPageView(pageData, index, w, dpr) {
     strokesCtx: strokesC.getContext('2d'),
     activeC,
     activeCtx: activeC.getContext('2d'),
+    elementsLayer: null,
     w,
     h,
     dpr,
@@ -151,6 +154,7 @@ export function createPageView(pageData, index, w, dpr) {
     renderTask: null,
   };
 
+  attachElementsLayer(view);
   stage._view = view;
   state.views.push(view);
   attachDrawing(view, {
@@ -169,6 +173,7 @@ export async function renderAllPages() {
   if (!note) return;
 
   clearLassoSelection();
+  clearElementSelection();
   if (!Array.isArray(note.pages) || !note.pages.length) {
     note.pages = [blankPage()];
   }
@@ -291,6 +296,7 @@ export async function openNote(noteId) {
 export async function closeEditor() {
   saveActiveTabViewport();
   clearLassoSelection();
+  clearElementSelection();
   hideRuler();
   toggleFocusMode(false);
   flushSaves();
@@ -323,6 +329,7 @@ export async function closeEditor() {
 
 export function applyRemoteNoteUpdateInEditor(note) {
   clearLassoSelection();
+  clearElementSelection();
   el.paper.value = note.paperTemplate;
   el.editorFolder.value = note.folderId || '';
   renderTabs();
@@ -331,7 +338,10 @@ export function applyRemoteNoteUpdateInEditor(note) {
     renderAllPages();
   } else {
     state.views.forEach((view) => {
-      if (view.rendered) redrawStrokes(view, note.pages[view.index]);
+      if (view.rendered) {
+        redrawStrokes(view, note.pages[view.index]);
+        renderPageElements(view, note.pages[view.index]);
+      }
     });
   }
 }
@@ -345,6 +355,7 @@ export async function setZoom(zoomLevel) {
 
 export function goToPage(index) {
   clearLassoSelection();
+  clearElementSelection();
   state.page = index;
   if (state.views[index]) {
     state.views[index].stage.scrollIntoView({ behavior: 'smooth' });
@@ -398,6 +409,7 @@ export async function duplicateCurrentPage() {
   const cloned = {
     orientation: srcPage.orientation || 'portrait',
     strokes: structuredClone(srcPage.strokes || []),
+    elements: structuredClone(srcPage.elements || []),
   };
 
   note.pages.splice(insertAt, 0, cloned);

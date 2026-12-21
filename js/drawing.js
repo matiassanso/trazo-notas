@@ -551,7 +551,7 @@ export function attachDrawing(view, { onPageSelect, onNoteDirty }) {
       }
     }
 
-    if (!view.rendered || state.tool === 'pan') return;
+    if (!view.rendered || state.tool === 'pan' || state.tool === 'text') return;
 
     event.preventDefault();
     if (onPageSelect) onPageSelect(view.index);

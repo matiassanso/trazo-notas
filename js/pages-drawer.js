@@ -1,5 +1,6 @@
 import { $, el } from './dom.js';
 import { drawPaper, drawStroke } from './drawing.js';
+import { drawElementsToCanvas } from './elements.js';
 import { getNote, state } from './state.js';
 import { pageSize } from './utils.js';
 
@@ -16,7 +17,7 @@ export function configurePagesDrawer(hooks) {
   drawerHooks = { ...drawerHooks, ...hooks };
 }
 
-function renderMiniPreview(canvas, pageData, template, isPdfPage) {
+async function renderMiniPreview(canvas, pageData, template, isPdfPage) {
   const size = pageSize(pageData);
   const w = 112;
   const h = Math.round((w * size.height) / size.width);
@@ -38,6 +39,9 @@ function renderMiniPreview(canvas, pageData, template, isPdfPage) {
     drawPaper(ctx, w, h, template || 'plain');
   }
 
+  if (pageData.elements?.length) {
+    await drawElementsToCanvas(ctx, pageData.elements, w, h);
+  }
   for (const stroke of pageData.strokes || []) {
     drawStroke(ctx, stroke, w, h);
   }

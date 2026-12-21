@@ -18,6 +18,17 @@ import {
   updatePageIndicator,
 } from './editor.js';
 import {
+  addImageFromFile,
+  addSticker,
+  addStickyNote,
+  clearElementSelection,
+  configureElements,
+  renderPageElements,
+  STICKERS,
+  STICKY_THEMES,
+  syncElementsInteractivity,
+} from './elements.js';
+import {
   downloadPdfChunks,
   initFirebaseSync,
   loginWithGoogle,
@@ -135,8 +146,13 @@ configurePagesDrawer({
   deletePage: deleteCurrentPage,
 });
 
+configureElements({
+  onNoteDirty: markDirty,
+});
+
 const historyCallbacks = {
   onRedraw: redrawStrokes,
+  onElementsChanged: renderPageElements,
   onDirty: markDirty,
   onInvalidateStroke: invalidateStrokeBounds,
 };
@@ -150,6 +166,111 @@ onRulerToggle((visible) => {
   el.rulerBtn.classList.toggle('active', visible);
   el.rulerBtn.setAttribute('aria-pressed', String(visible));
 });
+
+/* ===== Menú de Stickers y Post-its ===== */
+
+function closeStickerMenu() {
+  const menu = el.stickerMenu;
+  if (!menu) return;
+  if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) {
+    menu.hidePopover();
+  }
+  menu.classList.add('hidden');
+  el.stickersBtn.setAttribute('aria-expanded', 'false');
+}
+
+function openStickerMenu() {
+  const menu = el.stickerMenu;
+  const trigger = el.stickersBtn;
+  if (!menu || !trigger) return;
+
+  const isOpen =
+    (typeof menu.matches === 'function' && menu.matches(':popover-open')) ||
+    !menu.classList.contains('hidden');
+  if (isOpen) {
+    closeStickerMenu();
+    return;
+  }
+
+  const stickyLabel = document.createElement('span');
+  stickyLabel.className = 'editor-menu-label';
+  stickyLabel.textContent = 'Post-its rápidos';
+
+  const stickyRow = document.createElement('div');
+  stickyRow.className = 'sticky-palette';
+  for (const theme of STICKY_THEMES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sticky-swatch';
+    btn.style.background = theme.bg;
+    btn.style.borderColor = theme.border;
+    btn.title = `Post-it ${theme.name}`;
+    btn.setAttribute('aria-label', `Agregar post-it ${theme.name}`);
+    btn.addEventListener('click', () => {
+      closeStickerMenu();
+      selectTool('pan', { persist: false });
+      addStickyNote(theme.id);
+    });
+    stickyRow.appendChild(btn);
+  }
+
+  const emojiLabel = document.createElement('span');
+  emojiLabel.className = 'editor-menu-label';
+  emojiLabel.textContent = 'Stickers';
+
+  const emojiGrid = document.createElement('div');
+  emojiGrid.className = 'sticker-grid';
+  for (const st of STICKERS.filter((s) => s.kind === 'emoji')) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sticker-pick';
+    btn.textContent = st.value;
+    btn.title = st.label;
+    btn.setAttribute('aria-label', st.label);
+    btn.addEventListener('click', () => {
+      closeStickerMenu();
+      selectTool('pan', { persist: false });
+      addSticker(st.id);
+    });
+    emojiGrid.appendChild(btn);
+  }
+
+  const badgeLabel = document.createElement('span');
+  badgeLabel.className = 'editor-menu-label';
+  badgeLabel.textContent = 'Etiquetas de estudio';
+
+  const badgeGrid = document.createElement('div');
+  badgeGrid.className = 'badge-grid';
+  for (const st of STICKERS.filter((s) => s.kind === 'badge')) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'badge-pick';
+    btn.textContent = st.value;
+    btn.style.background = st.bg;
+    btn.style.color = st.fg;
+    btn.style.borderColor = st.border;
+    btn.addEventListener('click', () => {
+      closeStickerMenu();
+      selectTool('pan', { persist: false });
+      addSticker(st.id);
+    });
+    badgeGrid.appendChild(btn);
+  }
+
+  menu.replaceChildren(stickyLabel, stickyRow, emojiLabel, emojiGrid, badgeLabel, badgeGrid);
+  menu.classList.remove('hidden');
+  if (typeof menu.showPopover === 'function' && !menu.matches(':popover-open')) {
+    menu.showPopover();
+  }
+  trigger.setAttribute('aria-expanded', 'true');
+
+  const t = trigger.getBoundingClientRect();
+  const m = menu.getBoundingClientRect();
+  const left = Math.max(8, Math.min(t.left + t.width / 2 - m.width / 2, window.innerWidth - m.width - 8));
+  const top = Math.min(window.innerHeight - m.height - 8, t.bottom + 8);
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.max(8, Math.round(top))}px`;
+}
 
 /* ===== Menú (+) para abrir notas en nueva pestaña ===== */
 
@@ -305,6 +426,26 @@ function initEditorOverflowMenu() {
       });
     }
   }
+
+  if (el.stickerMenu) {
+    if (typeof el.stickerMenu.showPopover === 'function') {
+      el.stickerMenu.addEventListener('toggle', (event) => {
+        const isOpen = event.newState === 'open';
+        el.stickersBtn.setAttribute('aria-expanded', String(isOpen));
+        if (!isOpen) el.stickerMenu.classList.add('hidden');
+      });
+    } else {
+      document.addEventListener('click', (event) => {
+        if (
+          !el.stickerMenu.classList.contains('hidden') &&
+          !el.stickerMenu.contains(event.target) &&
+          event.target !== el.stickersBtn
+        ) {
+          closeStickerMenu();
+        }
+      });
+    }
+  }
 }
 
 /* ===== Sincronización visual de herramientas, grosores y colores ===== */
@@ -361,6 +502,7 @@ function selectTool(toolName, { persist = true } = {}) {
 
   el.scroll.classList.toggle('pan-tool', toolName === 'pan');
   el.scroll.classList.toggle('lasso-tool', toolName === 'lasso');
+  syncElementsInteractivity();
 
   if (
     toolName === 'pen-pressure' ||
@@ -618,6 +760,45 @@ function bindEditorEvents() {
     toast(state.palmOnly ? 'Solo lápiz: 2 dedos desplazan la hoja' : 'Dedo o lápiz escriben · 2 dedos desplazan');
   });
 
+  el.stickyBtn.addEventListener('click', () => {
+    closeStickerMenu();
+    selectTool('pan', { persist: false });
+    addStickyNote('cream');
+  });
+
+  el.stickersBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openStickerMenu();
+  });
+
+  el.imageBtn.addEventListener('click', () => {
+    el.imageInput.value = '';
+    el.imageInput.click();
+  });
+
+  el.imageInput.addEventListener('change', async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    selectTool('pan', { persist: false });
+    await addImageFromFile(file);
+  });
+
+  document.addEventListener('paste', async (event) => {
+    if (el.editor.classList.contains('hidden')) return;
+    const activeTag = document.activeElement?.tagName || '';
+    if (/INPUT|TEXTAREA/.test(activeTag)) return;
+
+    const items = Array.from(event.clipboardData?.items || []);
+    const imgItem = items.find((it) => it.type && it.type.startsWith('image/'));
+    if (!imgItem) return;
+
+    const file = imgItem.getAsFile();
+    if (!file) return;
+    event.preventDefault();
+    selectTool('pan', { persist: false });
+    await addImageFromFile(file);
+  });
+
   $('btn-export').addEventListener('click', () => {
     closeEditorMenu();
     downloadPdf();
@@ -665,6 +846,7 @@ function bindKeyboardShortcuts() {
       }
       if (!el.editor.classList.contains('hidden')) {
         clearLassoSelection();
+        clearElementSelection();
         if (isRulerVisible()) hideRuler();
         if (state.focusMode) toggleFocusMode(false);
         return;
@@ -710,6 +892,9 @@ function bindKeyboardShortcuts() {
     } else if (!mod && key === 'r') {
       event.preventDefault();
       el.rulerBtn.click();
+    } else if (!mod && key === 't') {
+      event.preventDefault();
+      selectTool('text');
     } else if (!mod && TOOL_SHORTCUTS[event.key]) {
       selectTool(TOOL_SHORTCUTS[event.key]);
     }
