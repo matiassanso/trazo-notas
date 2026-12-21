@@ -1,6 +1,7 @@
 export const state = {
   notes: [],
   folders: [],
+  openTabs: [],
   activeFolder: 'all',
   selectMode: false,
   selectedIds: new Set(),

@@ -37,6 +37,7 @@ let notesHooks = {
   renderFolders: () => {},
   renderGrid: () => {},
   exitSelectMode: () => {},
+  onNotesDeleted: async () => {},
 };
 
 export function configureNotes(hooks) {
@@ -45,19 +46,26 @@ export function configureNotes(hooks) {
 
 export function updateSyncPill(note) {
   if (!note) return;
-  el.pill.classList.remove('synced', 'dirty');
+  if (el.pill) {
+    el.pill.classList.remove('synced', 'dirty');
+    if (!state.currentUser) {
+      el.pill.textContent = 'Solo local';
+    } else if (note.dirty) {
+      el.pill.textContent = 'Sin sincronizar';
+      el.pill.classList.add('dirty');
+    } else if (note.cloudSynced) {
+      el.pill.textContent = 'Sincronizado';
+      el.pill.classList.add('synced');
+    } else {
+      el.pill.textContent = 'Pendiente';
+      el.pill.classList.add('dirty');
+    }
+  }
 
-  if (!state.currentUser) {
-    el.pill.textContent = 'Solo local';
-  } else if (note.dirty) {
-    el.pill.textContent = 'Sin sincronizar';
-    el.pill.classList.add('dirty');
-  } else if (note.cloudSynced) {
-    el.pill.textContent = 'Sincronizado';
-    el.pill.classList.add('synced');
-  } else {
-    el.pill.textContent = 'Pendiente';
-    el.pill.classList.add('dirty');
+  const activeDot = el.tabsList?.querySelector(`.doc-tab[data-tab-id="${note.id}"] .tab-dot`);
+  if (activeDot) {
+    activeDot.classList.toggle('dirty', Boolean(note.dirty));
+    activeDot.classList.toggle('synced', Boolean(!note.dirty && note.cloudSynced));
   }
 }
 
@@ -282,6 +290,7 @@ export async function deleteNotesBulk(noteIds) {
   }
 
   await deleteNotesFromDbBulk(uniqueIds);
+  await notesHooks.onNotesDeleted(uniqueIds);
   notesHooks.renderFolders();
   notesHooks.renderGrid();
 

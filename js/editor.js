@@ -6,6 +6,7 @@ import { loadPdfDoc } from './pdf.js';
 import { hideRuler } from './ruler.js';
 import { getNote, getNoteById, state } from './state.js';
 import { flushSaves } from './storage.js';
+import { ensureTabForNote, renderTabs, saveActiveTabViewport } from './tabs.js';
 import { blankPage, dataUrlToBytes, pageSize } from './utils.js';
 
 let renderId = 0;
@@ -206,6 +207,11 @@ export async function openNote(noteId) {
   const note = getNoteById(noteId);
   if (!note) return;
 
+  if (state.currentNoteId && state.currentNoteId !== note.id) {
+    saveActiveTabViewport();
+    flushSaves();
+  }
+
   clearLassoSelection();
   toggleFocusMode(false);
 
@@ -222,12 +228,17 @@ export async function openNote(noteId) {
     state.pdfDoc = null;
   }
 
-  Object.assign(state, { currentNoteId: note.id, page: 0, zoom: 1 });
-  el.zoomReset.textContent = '100%';
-  el.title.value = note.title || '';
+  const tab = ensureTabForNote(note.id);
+  const restoredPage = Math.min(tab.page || 0, note.pages.length - 1);
+  const restoredZoom = tab.zoom || 1;
+  const restoredScrollTop = tab.scrollTop || 0;
+
+  Object.assign(state, { currentNoteId: note.id, page: restoredPage, zoom: restoredZoom });
+  el.zoomReset.textContent = `${Math.round(restoredZoom * 100)}%`;
   el.paper.value = note.paperTemplate || 'plain';
   editorHooks.refreshFolderSelects();
   refreshHistoryUi();
+  renderTabs();
 
   el.pages.replaceChildren();
   state.views = [];
@@ -268,6 +279,9 @@ export async function openNote(noteId) {
 
     if (state.currentNoteId === note.id) {
       await renderAllPages();
+      if (restoredScrollTop > 0) {
+        el.scroll.scrollTop = restoredScrollTop;
+      }
     }
   } finally {
     el.loading.classList.add('hidden');
@@ -275,6 +289,7 @@ export async function openNote(noteId) {
 }
 
 export async function closeEditor() {
+  saveActiveTabViewport();
   clearLassoSelection();
   hideRuler();
   toggleFocusMode(false);
@@ -302,14 +317,15 @@ export async function closeEditor() {
   el.editor.classList.add('hidden');
   el.home.classList.remove('hidden');
   refreshHistoryUi();
+  renderTabs();
   editorHooks.onClosed();
 }
 
 export function applyRemoteNoteUpdateInEditor(note) {
   clearLassoSelection();
-  el.title.value = note.title;
   el.paper.value = note.paperTemplate;
   el.editorFolder.value = note.folderId || '';
+  renderTabs();
 
   if (state.views.length !== note.pages.length) {
     renderAllPages();
