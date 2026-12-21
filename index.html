@@ -9,28 +9,29 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=20261220b" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261220c" />
   <script type="importmap">
     {
       "imports": {
-        "./js/config.js": "./js/config.js?v=20261220b",
-        "./js/dom.js": "./js/dom.js?v=20261220b",
-        "./js/drawing.js": "./js/drawing.js?v=20261220b",
-        "./js/editor.js": "./js/editor.js?v=20261220b",
-        "./js/firebase.js": "./js/firebase.js?v=20261220b",
-        "./js/history.js": "./js/history.js?v=20261220b",
-        "./js/lasso.js": "./js/lasso.js?v=20261220b",
-        "./js/main.js": "./js/main.js?v=20261220b",
-        "./js/notes.js": "./js/notes.js?v=20261220b",
-        "./js/pages-drawer.js": "./js/pages-drawer.js?v=20261220b",
-        "./js/pdf.js": "./js/pdf.js?v=20261220b",
-        "./js/prefs.js": "./js/prefs.js?v=20261220b",
-        "./js/ruler.js": "./js/ruler.js?v=20261220b",
-        "./js/shapes.js": "./js/shapes.js?v=20261220b",
-        "./js/state.js": "./js/state.js?v=20261220b",
-        "./js/storage.js": "./js/storage.js?v=20261220b",
-        "./js/ui.js": "./js/ui.js?v=20261220b",
-        "./js/utils.js": "./js/utils.js?v=20261220b"
+        "./js/config.js": "./js/config.js?v=20261220c",
+        "./js/dom.js": "./js/dom.js?v=20261220c",
+        "./js/drawing.js": "./js/drawing.js?v=20261220c",
+        "./js/editor.js": "./js/editor.js?v=20261220c",
+        "./js/firebase.js": "./js/firebase.js?v=20261220c",
+        "./js/history.js": "./js/history.js?v=20261220c",
+        "./js/lasso.js": "./js/lasso.js?v=20261220c",
+        "./js/main.js": "./js/main.js?v=20261220c",
+        "./js/notes.js": "./js/notes.js?v=20261220c",
+        "./js/pages-drawer.js": "./js/pages-drawer.js?v=20261220c",
+        "./js/pdf.js": "./js/pdf.js?v=20261220c",
+        "./js/prefs.js": "./js/prefs.js?v=20261220c",
+        "./js/ruler.js": "./js/ruler.js?v=20261220c",
+        "./js/shapes.js": "./js/shapes.js?v=20261220c",
+        "./js/state.js": "./js/state.js?v=20261220c",
+        "./js/storage.js": "./js/storage.js?v=20261220c",
+        "./js/tabs.js": "./js/tabs.js?v=20261220c",
+        "./js/ui.js": "./js/ui.js?v=20261220c",
+        "./js/utils.js": "./js/utils.js?v=20261220c"
       }
     }
   </script>
@@ -43,6 +44,7 @@
         <p class="brand-sub">Notas y PDFs editables · Sincronización en la nube</p>
       </div>
       <div class="group">
+        <button id="btn-resume-tabs" class="btn hidden" type="button" title="Volver a tus pestañas abiertas">↩ Pestañas</button>
         <button id="btn-new" class="btn btn-primary" type="button" title="Atajo: N">+ Hoja A4</button>
         <button id="btn-upload" class="btn" type="button">Subir PDF</button>
         <button id="btn-login" class="btn btn-ok" type="button">Conectar Google</button>
@@ -105,35 +107,120 @@
   <div id="card-menu" class="pop-menu hidden" popover="auto" role="menu" aria-label="Acciones de la nota"></div>
 
   <section id="editor-view" class="hidden">
+    <!-- Nivel 1: Barra de pestañas (2, 3 o más notas abiertas) -->
+    <div class="tabbar">
+      <button id="btn-back" class="tabbar-btn tabbar-home" type="button" title="Inicio (mantiene tus pestañas abiertas)" aria-label="Volver al inicio">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 10.5 12 3l9 7.5" />
+          <path d="M5.5 9.5V20h13V9.5" />
+          <path d="M10 20v-5.5h4V20" />
+        </svg>
+      </button>
+
+      <div id="tabs-list" class="tabs-list" role="tablist" aria-label="Pestañas abiertas"></div>
+
+      <button
+        id="btn-new-tab"
+        class="tabbar-btn tabbar-add"
+        type="button"
+        title="Abrir otra nota en nueva pestaña"
+        aria-label="Abrir nueva pestaña"
+        aria-haspopup="menu"
+        aria-expanded="false"
+      >+</button>
+    </div>
+
+    <!-- Menú rápido (+) para abrir otra nota o crear hoja en nueva pestaña -->
+    <div id="new-tab-menu" class="pop-menu hidden" popover="auto" role="menu" aria-label="Abrir en nueva pestaña"></div>
+
+    <!-- Nivel 2: Barra compacta de íconos (estilo GoodNotes) -->
     <header class="topbar">
       <div class="topbar-left">
-        <button id="btn-back" class="btn btn-compact" type="button" aria-label="Volver a notas">
-          <span aria-hidden="true">←</span><span class="hide-sm"> Notas</span>
+        <button id="btn-pages-drawer" class="gn-icon-btn" type="button" title="Ver y organizar páginas" aria-label="Páginas">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2.5" />
+            <line x1="9" y1="4" x2="9" y2="20" />
+            <line x1="5.5" y1="9" x2="6.5" y2="9" />
+            <line x1="5.5" y1="13" x2="6.5" y2="13" />
+          </svg>
         </button>
-        <input id="title-input" class="title-input" type="text" placeholder="Título de la nota" aria-label="Título" />
-        <span id="sync-pill" class="pill hide-xs">Solo local</span>
+
+        <div class="page-nav">
+          <button id="btn-prev" class="gn-mini-btn" type="button" aria-label="Página anterior">‹</button>
+          <input id="page-input" class="page-num-input" type="number" min="1" value="1" aria-label="Página actual" />
+          <span id="page-total">/ 1</span>
+          <button id="btn-next" class="gn-mini-btn" type="button" aria-label="Página siguiente">›</button>
+        </div>
+      </div>
+
+      <div class="topbar-center" role="toolbar" aria-label="Modos del editor">
+        <button class="gn-icon-btn tool-btn active" data-tool="pan" type="button" aria-pressed="true" title="Mano: mover hoja (Atajo: 8)" aria-label="Mano">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 11V6a2 2 0 0 0-4 0v4" />
+            <path d="M14 10V4a2 2 0 0 0-4 0v6" />
+            <path d="M10 10.5V5a2 2 0 0 0-4 0v9" />
+            <path d="M6 14l-1.3-1.3a1.9 1.9 0 0 0-2.7 2.7l3.7 4.4A5 5 0 0 0 9.6 21H14a5 5 0 0 0 5-5v-5a2 2 0 0 0-4 0" />
+          </svg>
+        </button>
+
+        <button class="gn-icon-btn tool-btn" data-tool="lasso" type="button" aria-pressed="false" title="Lazo: seleccionar, mover y recolorear (Atajo: 7)" aria-label="Lazo">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <ellipse cx="12" cy="10" rx="7.5" ry="5.5" stroke-dasharray="3 2.5" />
+            <path d="M9.5 15.2c-1 1.6-.8 3.6.7 4.3 1.4.7 3.1-.3 2.8-1.9-.2-1-1.3-1.4-2.1-.9" />
+          </svg>
+        </button>
+
+        <button id="btn-ruler" class="gn-icon-btn" type="button" aria-pressed="false" title="Regla interactiva (Atajo: R)" aria-label="Regla">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16.2 3.8 20.2 7.8 7.8 20.2 3.8 16.2 16.2 3.8Z" />
+            <path d="m13.5 6.5 2 2" />
+            <path d="m10.5 9.5 1.4 1.4" />
+            <path d="m7.5 12.5 2 2" />
+          </svg>
+        </button>
       </div>
 
       <div class="topbar-right">
-        <button id="btn-undo" class="btn btn-icon" type="button" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled>↶</button>
-        <button id="btn-redo" class="btn btn-icon" type="button" title="Rehacer (Ctrl+Shift+Z)" aria-label="Rehacer" disabled>↷</button>
-        <button id="btn-pages-drawer" class="btn btn-compact" type="button" title="Ver y organizar páginas" aria-label="Páginas">
-          <span aria-hidden="true">▦</span><span class="hide-sm"> Páginas</span>
+        <span id="sync-pill" class="pill hide-sm">Solo local</span>
+
+        <button id="btn-add-page-quick" class="gn-icon-btn" type="button" title="Insertar nueva página" aria-label="Insertar página">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+            <path d="M14 3v5h5" />
+            <line x1="12" y1="11" x2="12" y2="17" />
+            <line x1="9" y1="14" x2="15" y2="14" />
+          </svg>
         </button>
+
+        <button id="btn-export-quick" class="gn-icon-btn hide-xs" type="button" title="Descargar PDF" aria-label="Descargar PDF">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12" />
+            <path d="m7.5 7.5 4.5-4.5 4.5 4.5" />
+            <path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+          </svg>
+        </button>
+
         <button
           id="btn-editor-more"
-          class="btn btn-icon"
+          class="gn-icon-btn"
           type="button"
           title="Más opciones"
           aria-label="Más opciones"
           aria-haspopup="menu"
           aria-expanded="false"
           popovertarget="editor-more-menu"
-        >⋮</button>
+        >
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" />
+            <circle cx="8" cy="12" r="1.1" fill="currentColor" stroke="none" />
+            <circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none" />
+            <circle cx="16" cy="12" r="1.1" fill="currentColor" stroke="none" />
+          </svg>
+        </button>
       </div>
     </header>
 
-    <!-- Menú desplegable (⋮) del editor para ahorrar espacio en teléfono y tablet -->
+    <!-- Menú desplegable (•••) del editor -->
     <div id="editor-more-menu" class="editor-menu" popover="auto" role="menu" aria-label="Opciones del documento">
       <div class="editor-menu-section">
         <span class="editor-menu-label">Páginas y vista</span>
@@ -150,7 +237,7 @@
       </div>
 
       <div class="editor-menu-section">
-        <span class="editor-menu-label">Papel y carpeta</span>
+        <span class="editor-menu-label">Papel, grosor y carpeta</span>
         <label class="editor-menu-field">
           <span>Papel</span>
           <select id="select-paper" class="tool-select" aria-label="Papel">
@@ -158,6 +245,16 @@
             <option value="lined">Rayado</option>
             <option value="grid">Cuadriculado</option>
             <option value="dots">Puntos</option>
+          </select>
+        </label>
+        <label class="editor-menu-field">
+          <span>Grosor exacto</span>
+          <select id="select-width" class="tool-select" aria-label="Grosor del trazo">
+            <option value="0.35">Micro</option>
+            <option value="0.55" selected>Extrafino</option>
+            <option value="0.78">Fino</option>
+            <option value="1">Medio</option>
+            <option value="1.45">Grueso</option>
           </select>
         </label>
         <label class="editor-menu-field">
@@ -180,47 +277,100 @@
       </div>
     </div>
 
-    <div class="toolbar">
-      <div class="group" role="toolbar" aria-label="Herramientas">
-        <button class="tool-btn" data-tool="pen-pressure" title="Atajo: 1" type="button" aria-pressed="false">Pluma</button>
-        <button class="tool-btn" data-tool="pen-uniform" title="Atajo: 2" type="button" aria-pressed="false">Bolígrafo</button>
-        <button class="tool-btn" data-tool="pen-straight" title="Bolígrafo de líneas rectas (Atajo: 3)" type="button" aria-pressed="false">Boli recto</button>
-        <button class="tool-btn" data-tool="highlighter-free" title="Atajo: 4" type="button" aria-pressed="false">Resalt. libre</button>
-        <button class="tool-btn" data-tool="highlighter-straight" title="Atajo: 5" type="button" aria-pressed="false">Resalt. recto</button>
-        <button class="tool-btn" data-tool="eraser" title="Atajo: 6" type="button" aria-pressed="false">Goma</button>
-        <button class="tool-btn" data-tool="lasso" title="Seleccionar, mover, duplicar o recolorear (Atajo: 7)" type="button" aria-pressed="false">Lazo</button>
-        <button id="btn-ruler" class="tool-btn" type="button" aria-pressed="false" title="Mostrar u ocultar regla (Atajo: R)">Regla</button>
-        <button class="tool-btn active" data-tool="pan" title="Mover con 1 dedo (Atajo: 8)" type="button" aria-pressed="true">Mano</button>
-      </div>
+    <!-- Nivel 3: Cápsula flotante de lápices, resaltadores, grosores y colores (igual a GoodNotes) -->
+    <div class="pen-dock-wrap">
+      <div class="pen-dock" role="toolbar" aria-label="Herramientas de escritura">
+        <div class="dock-group">
+          <button id="btn-undo" class="dock-btn" type="button" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" disabled>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 14 4 9l5-5" />
+              <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+            </svg>
+          </button>
+          <button id="btn-redo" class="dock-btn" type="button" title="Rehacer (Ctrl+Shift+Z)" aria-label="Rehacer" disabled>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 14 5-5-5-5" />
+              <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+            </svg>
+          </button>
+        </div>
 
-      <div class="group" aria-label="Colores">
-        <button type="button" class="swatch active" data-color="#1C1B19" style="background:#1C1B19" aria-label="Carbón"></button>
-        <button type="button" class="swatch" data-color="#2563eb" style="background:#2563eb" aria-label="Azul"></button>
-        <button type="button" class="swatch" data-color="#dc2626" style="background:#dc2626" aria-label="Rojo"></button>
-        <button type="button" class="swatch" data-color="#16a34a" style="background:#16a34a" aria-label="Verde oscuro"></button>
-        <button type="button" class="swatch" data-color="#7c3aed" style="background:#7c3aed" aria-label="Violeta"></button>
-        <button type="button" class="swatch" data-color="#facc15" style="background:#facc15" aria-label="Amarillo"></button>
-        <button type="button" class="swatch" data-color="#4ade80" style="background:#4ade80" aria-label="Verde flúor"></button>
-        <label class="swatch swatch-custom" title="Color personalizado">
-          <span class="sr-only">Color personalizado</span>
-          <input id="custom-color" type="color" value="#1C1B19" aria-label="Color personalizado" />
-        </label>
-      </div>
+        <span class="dock-sep" role="separator" aria-orientation="vertical"></span>
 
-      <div class="group">
-        <select id="select-width" class="tool-select" aria-label="Grosor del trazo">
-          <option value="0.35">Micro</option>
-          <option value="0.55" selected>Extrafino</option>
-          <option value="0.78">Fino</option>
-          <option value="1">Medio</option>
-          <option value="1.45">Grueso</option>
-        </select>
+        <div class="dock-group">
+          <button class="dock-btn tool-btn" data-tool="pen-pressure" type="button" aria-pressed="false" title="Pluma con presión (Atajo: 1)" aria-label="Pluma">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 19 19 12 22 15 15 22 12 19Z" />
+              <path d="M18 13 16.5 5.5 2 2l3.5 14.5L13 18l5-5Z" />
+              <path d="m2 2 7.5 7.5" />
+              <circle cx="11" cy="11" r="1.5" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
 
-        <div class="page-nav">
-          <button id="btn-prev" class="tool-btn" type="button" aria-label="Página anterior">‹</button>
-          <input id="page-input" class="tool-select" type="number" min="1" value="1" aria-label="Página actual" />
-          <span id="page-total">/ 1</span>
-          <button id="btn-next" class="tool-btn" type="button" aria-label="Página siguiente">›</button>
+          <button class="dock-btn tool-btn" data-tool="pen-uniform" type="button" aria-pressed="false" title="Bolígrafo uniforme (Atajo: 2)" aria-label="Bolígrafo">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17.5 3.5a2.1 2.1 0 0 1 3 3L8 19l-4.5 1.5L5 16 17.5 3.5Z" />
+              <path d="m14.5 6.5 3 3" />
+            </svg>
+          </button>
+
+          <button class="dock-btn tool-btn" data-tool="pen-straight" type="button" aria-pressed="false" title="Bolígrafo recto (Atajo: 3)" aria-label="Bolígrafo recto">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" y1="20" x2="20" y2="4" />
+              <circle cx="4.5" cy="19.5" r="1.6" fill="currentColor" stroke="none" />
+              <circle cx="19.5" cy="4.5" r="1.6" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
+
+          <button class="dock-btn tool-btn" data-tool="highlighter-free" type="button" aria-pressed="false" title="Resaltador libre (Atajo: 4)" aria-label="Resaltador libre">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 11-6 6v3h9l3-3" />
+              <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" />
+            </svg>
+          </button>
+
+          <button class="dock-btn tool-btn" data-tool="highlighter-straight" type="button" aria-pressed="false" title="Resaltador recto (Atajo: 5)" aria-label="Resaltador recto">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15.5 4.5 4 4L10 18H6v-4l9.5-9.5Z" />
+              <line x1="4" y1="21" x2="20" y2="21" stroke-width="2.4" />
+            </svg>
+          </button>
+
+          <button class="dock-btn tool-btn" data-tool="eraser" type="button" aria-pressed="false" title="Goma de borrar (Atajo: 6)" aria-label="Goma">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21" />
+              <path d="M22 21H7" />
+              <path d="m5 11 9 9" />
+            </svg>
+          </button>
+        </div>
+
+        <span class="dock-sep" role="separator" aria-orientation="vertical"></span>
+
+        <div class="dock-widths" role="group" aria-label="Grosor del trazo">
+          <button type="button" class="width-dot active" data-width="0.55" title="Fino" aria-label="Trazo fino" aria-pressed="true">
+            <span class="wline wline-sm"></span>
+          </button>
+          <button type="button" class="width-dot" data-width="0.78" title="Medio" aria-label="Trazo medio" aria-pressed="false">
+            <span class="wline wline-md"></span>
+          </button>
+          <button type="button" class="width-dot" data-width="1.45" title="Grueso" aria-label="Trazo grueso" aria-pressed="false">
+            <span class="wline wline-lg"></span>
+          </button>
+        </div>
+
+        <div class="dock-colors" role="group" aria-label="Colores">
+          <button type="button" class="swatch" data-color="#dc2626" style="background:#dc2626" aria-label="Rojo"></button>
+          <button type="button" class="swatch" data-color="#facc15" style="background:#facc15" aria-label="Amarillo"></button>
+          <button type="button" class="swatch" data-color="#2563eb" style="background:#2563eb" aria-label="Azul"></button>
+          <button type="button" class="swatch" data-color="#16a34a" style="background:#16a34a" aria-label="Verde"></button>
+          <button type="button" class="swatch" data-color="#7c3aed" style="background:#7c3aed" aria-label="Violeta"></button>
+          <button type="button" class="swatch active" data-color="#1C1B19" style="background:#1C1B19" aria-label="Carbón"></button>
+          <button type="button" class="swatch" data-color="#f97316" style="background:#f97316" aria-label="Naranja"></button>
+          <label class="swatch swatch-custom" title="Color personalizado">
+            <span class="sr-only">Color personalizado</span>
+            <input id="custom-color" type="color" value="#1C1B19" aria-label="Color personalizado" />
+          </label>
         </div>
       </div>
     </div>
@@ -278,6 +428,6 @@
 
   <div id="toast" class="hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/main.js?v=20261220b"></script>
+  <script type="module" src="./js/main.js?v=20261220c"></script>
 </body>
 </html>

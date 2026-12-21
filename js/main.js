@@ -58,6 +58,14 @@ import {
   saveNoteToDb,
 } from './storage.js';
 import {
+  configureTabs,
+  getTab,
+  removeTabsForDeletedNotes,
+  renderTabs,
+  restoreSavedTabs,
+  updateHomeTabsButton,
+} from './tabs.js';
+import {
   configureUI,
   initHomeDropzone,
   initModals,
@@ -91,9 +99,19 @@ configureNotes({
   renderFolders,
   renderGrid,
   exitSelectMode: () => toggleSelectMode(false),
+  onNotesDeleted: (deletedIds) => removeTabsForDeletedNotes(deletedIds),
 });
 
 configureUI({ openNote });
+
+configureTabs({
+  onSelectTab: (noteId) => openNote(noteId),
+  onCloseAllTabs: () => closeEditor(),
+  onTitleChange: (note, value) => {
+    note.title = value;
+    markDirty(note);
+  },
+});
 
 configureEditor({
   waitAuthReady,
@@ -104,6 +122,7 @@ configureEditor({
   onClosed: () => {
     renderFolders();
     renderGrid();
+    updateHomeTabsButton();
   },
 });
 
@@ -132,7 +151,89 @@ onRulerToggle((visible) => {
   el.rulerBtn.setAttribute('aria-pressed', String(visible));
 });
 
-/* ===== Menú (⋮) del editor con posicionamiento seguro ===== */
+/* ===== Menú (+) para abrir notas en nueva pestaña ===== */
+
+function closeNewTabMenu() {
+  const menu = el.newTabMenu;
+  if (!menu) return;
+  if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) {
+    menu.hidePopover();
+  }
+  menu.classList.add('hidden');
+  el.newTabBtn.setAttribute('aria-expanded', 'false');
+}
+
+function openNewTabMenu() {
+  const menu = el.newTabMenu;
+  const trigger = el.newTabBtn;
+  if (!menu || !trigger) return;
+
+  const isOpen =
+    (typeof menu.matches === 'function' && menu.matches(':popover-open')) ||
+    !menu.classList.contains('hidden');
+  if (isOpen) {
+    closeNewTabMenu();
+    return;
+  }
+
+  const items = [];
+  const createBtn = document.createElement('button');
+  createBtn.type = 'button';
+  createBtn.className = 'menu-item menu-item-active';
+  createBtn.setAttribute('role', 'menuitem');
+  createBtn.textContent = '+ Nueva hoja A4';
+  createBtn.addEventListener('click', async () => {
+    closeNewTabMenu();
+    const note = await createNewNote('Nota A4', [blankPage()], null, 'plain', targetFolderForNewNote());
+    await openNote(note.id);
+  });
+  items.push(createBtn);
+
+  if (state.notes.length > 0) {
+    const sep = document.createElement('div');
+    sep.className = 'menu-item-sep';
+    items.push(sep);
+
+    const ordered = [...state.notes].slice(0, 14);
+    for (const note of ordered) {
+      const alreadyOpen = Boolean(getTab(note.id));
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'menu-item';
+      item.setAttribute('role', 'menuitem');
+      item.textContent = note.title || 'Nota sin título';
+
+      const sub = document.createElement('span');
+      sub.className = 'menu-item-sub';
+      sub.textContent = alreadyOpen
+        ? 'Ya abierta en pestaña'
+        : `${(note.pages || []).length} pág. · ${note.pdfDataUrl || note.hasPdf ? 'PDF' : 'Hoja A4'}`;
+      item.appendChild(sub);
+
+      item.addEventListener('click', async () => {
+        closeNewTabMenu();
+        await openNote(note.id);
+      });
+      items.push(item);
+    }
+  }
+
+  menu.replaceChildren(...items);
+  menu.classList.remove('hidden');
+  if (typeof menu.showPopover === 'function' && !menu.matches(':popover-open')) {
+    menu.showPopover();
+  }
+  trigger.setAttribute('aria-expanded', 'true');
+
+  const t = trigger.getBoundingClientRect();
+  const m = menu.getBoundingClientRect();
+  const left = Math.max(8, Math.min(t.right - m.width, window.innerWidth - m.width - 8));
+  const top = Math.min(window.innerHeight - m.height - 8, t.bottom + 6);
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.max(8, Math.round(top))}px`;
+}
+
+/* ===== Menú (•••) del editor con posicionamiento seguro ===== */
 
 function closeEditorMenu() {
   const menu = el.editorMoreMenu;
@@ -184,9 +285,29 @@ function initEditorOverflowMenu() {
       }
     });
   }
+
+  if (el.newTabMenu) {
+    if (typeof el.newTabMenu.showPopover === 'function') {
+      el.newTabMenu.addEventListener('toggle', (event) => {
+        const isOpen = event.newState === 'open';
+        el.newTabBtn.setAttribute('aria-expanded', String(isOpen));
+        if (!isOpen) el.newTabMenu.classList.add('hidden');
+      });
+    } else {
+      document.addEventListener('click', (event) => {
+        if (
+          !el.newTabMenu.classList.contains('hidden') &&
+          !el.newTabMenu.contains(event.target) &&
+          event.target !== el.newTabBtn
+        ) {
+          closeNewTabMenu();
+        }
+      });
+    }
+  }
 }
 
-/* ===== Sincronización visual de herramientas y presets ===== */
+/* ===== Sincronización visual de herramientas, grosores y colores ===== */
 
 function syncColorUi(color) {
   state.color = color;
@@ -209,6 +330,23 @@ function syncWidthUi(widthScale) {
   state.widthScale = widthScale;
   const match = Array.from(el.width.options).find((opt) => Math.abs(parseFloat(opt.value) - widthScale) < 0.01);
   if (match) el.width.value = match.value;
+
+  // Sincronizar los 3 botones visuales de grosor en la cápsula flotante
+  const dots = Array.from(document.querySelectorAll('.width-dot[data-width]'));
+  let closest = null;
+  let bestDiff = Infinity;
+  for (const dot of dots) {
+    const diff = Math.abs(parseFloat(dot.dataset.width) - widthScale);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      closest = dot;
+    }
+  }
+  dots.forEach((dot) => {
+    const isActive = dot === closest;
+    dot.classList.toggle('active', isActive);
+    dot.setAttribute('aria-pressed', String(isActive));
+  });
 }
 
 function selectTool(toolName, { persist = true } = {}) {
@@ -269,6 +407,11 @@ function applyInitialPreferences() {
 /* ===== Eventos de inicio y navegación ===== */
 
 function bindHomeEvents() {
+  el.resumeTabsBtn.addEventListener('click', () => {
+    const target = state.openTabs[state.openTabs.length - 1];
+    if (target) openNote(target.noteId);
+  });
+
   $('btn-new').addEventListener('click', async () => {
     const note = await createNewNote('Nota A4', [blankPage()], null, 'plain', targetFolderForNewNote());
     await openNote(note.id);
@@ -328,7 +471,13 @@ function bindHomeEvents() {
 function bindEditorEvents() {
   $('btn-back').addEventListener('click', () => {
     closeEditorMenu();
+    closeNewTabMenu();
     closeEditor();
+  });
+
+  el.newTabBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openNewTabMenu();
   });
 
   el.focusBtn.addEventListener('click', () => {
@@ -345,17 +494,18 @@ function bindEditorEvents() {
     }
   });
 
-  el.title.addEventListener('input', () => {
-    const note = getNote();
-    if (!note) return;
-    note.title = el.title.value;
-    markDirty(note);
-  });
-
   el.width.addEventListener('change', () => {
     const nextWidth = parseFloat(el.width.value) || 0.55;
-    state.widthScale = nextWidth;
+    syncWidthUi(nextWidth);
     updateToolPreset(state.tool, { widthScale: nextWidth });
+  });
+
+  document.querySelectorAll('.width-dot[data-width]').forEach((dot) => {
+    dot.addEventListener('click', () => {
+      const nextWidth = parseFloat(dot.dataset.width) || 0.55;
+      syncWidthUi(nextWidth);
+      updateToolPreset(state.tool, { widthScale: nextWidth });
+    });
   });
 
   el.paper.addEventListener('change', async () => {
@@ -374,6 +524,9 @@ function bindEditorEvents() {
     await saveNoteToDb(note);
     toast(note.folderId ? `Guardada en "${getFolder(note.folderId)?.name || 'carpeta'}"` : 'Movida a Sin carpeta');
   });
+
+  $('btn-add-page-quick').addEventListener('click', addPage);
+  $('btn-export-quick').addEventListener('click', downloadPdf);
 
   $('btn-add-page').addEventListener('click', async () => {
     closeEditorMenu();
@@ -482,6 +635,17 @@ function bindEditorEvents() {
 
 /* ===== Atajos de teclado ===== */
 
+const TOOL_SHORTCUTS = {
+  1: 'pen-pressure',
+  2: 'pen-uniform',
+  3: 'pen-straight',
+  4: 'highlighter-free',
+  5: 'highlighter-straight',
+  6: 'eraser',
+  7: 'lasso',
+  8: 'pan',
+};
+
 function bindKeyboardShortcuts() {
   document.addEventListener('keydown', (event) => {
     const activeTag = document.activeElement?.tagName || '';
@@ -546,9 +710,8 @@ function bindKeyboardShortcuts() {
     } else if (!mod && key === 'r') {
       event.preventDefault();
       el.rulerBtn.click();
-    } else if (!mod && /^[1-8]$/.test(event.key)) {
-      const btn = document.querySelectorAll('.tool-btn[data-tool]')[Number(event.key) - 1];
-      if (btn) btn.click();
+    } else if (!mod && TOOL_SHORTCUTS[event.key]) {
+      selectTool(TOOL_SHORTCUTS[event.key]);
     }
   });
 }
@@ -580,17 +743,24 @@ async function init() {
     toast('No se pudo abrir la base local; intentando nube…', 5000);
   }
 
+  restoreSavedTabs();
   renderFolders();
   renderGrid();
+  updateHomeTabsButton();
 
   initFirebaseSync({
     onAuthChanged: updateAuthUi,
     onFoldersChanged: renderFolders,
-    onNotesChanged: renderGrid,
+    onNotesChanged: () => {
+      renderGrid();
+      renderTabs();
+    },
     onNoteSyncStateChanged: updateSyncPill,
     onMarkDirty: markDirty,
     onRemoteNoteUpdatedInEditor: applyRemoteNoteUpdateInEditor,
-    onRemoteNoteDeletedInEditor: closeEditor,
+    onRemoteNoteDeletedInEditor: async () => {
+      await removeTabsForDeletedNotes([state.currentNoteId]);
+    },
   });
 }
 

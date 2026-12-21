@@ -474,9 +474,8 @@ export function closeCardMenu() {
   if (!menu) return;
   if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) {
     menu.hidePopover();
-  } else {
-    menu.classList.add('hidden');
   }
+  menu.classList.add('hidden');
   cardMenuNoteId = null;
 }
 
