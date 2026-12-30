@@ -3,37 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#07080A" />
-  <title>Trazo by Membrillo Studio</title>
+  <meta name="theme-color" content="#0A0A0A" />
+  <meta name="color-scheme" content="dark" />
+  <title>Trazo — by BRIMA studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='%2300A859'/%3E%3Cstop offset='100%25' stop-color='%232948B8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' fill='%230A0A0A'/%3E%3Cpath d='M9 7h14v3h-5.3v11.5h-3.4V10H9V7Z' fill='%23FFFFFF'/%3E%3Crect x='9' y='24' width='14' height='2' fill='url(%23g)'/%3E%3C/svg%3E" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/styles.css?v=20261220f" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Oswald:wght@500;600;700&family=Playfair+Display:ital,wght@0,400;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/brima-tokens.css?v=20261230a" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261230a" />
   <script type="importmap">
     {
       "imports": {
-        "./js/config.js": "./js/config.js?v=20261220f",
-        "./js/dom.js": "./js/dom.js?v=20261220f",
-        "./js/drawing.js": "./js/drawing.js?v=20261220f",
-        "./js/editor.js": "./js/editor.js?v=20261220f",
-        "./js/elements.js": "./js/elements.js?v=20261220f",
-        "./js/firebase.js": "./js/firebase.js?v=20261220f",
-        "./js/handwriting.js": "./js/handwriting.js?v=20261220f",
-        "./js/history.js": "./js/history.js?v=20261220f",
-        "./js/lasso.js": "./js/lasso.js?v=20261220f",
-        "./js/main.js": "./js/main.js?v=20261220f",
-        "./js/notes.js": "./js/notes.js?v=20261220f",
-        "./js/pages-drawer.js": "./js/pages-drawer.js?v=20261220f",
-        "./js/pdf.js": "./js/pdf.js?v=20261220f",
-        "./js/prefs.js": "./js/prefs.js?v=20261220f",
-        "./js/ruler.js": "./js/ruler.js?v=20261220f",
-        "./js/shapes.js": "./js/shapes.js?v=20261220f",
-        "./js/state.js": "./js/state.js?v=20261220f",
-        "./js/storage.js": "./js/storage.js?v=20261220f",
-        "./js/tabs.js": "./js/tabs.js?v=20261220f",
-        "./js/ui.js": "./js/ui.js?v=20261220f",
-        "./js/utils.js": "./js/utils.js?v=20261220f"
+        "./js/config.js": "./js/config.js?v=20261230a",
+        "./js/dom.js": "./js/dom.js?v=20261230a",
+        "./js/drawing.js": "./js/drawing.js?v=20261230a",
+        "./js/editor.js": "./js/editor.js?v=20261230a",
+        "./js/elements.js": "./js/elements.js?v=20261230a",
+        "./js/firebase.js": "./js/firebase.js?v=20261230a",
+        "./js/handwriting.js": "./js/handwriting.js?v=20261230a",
+        "./js/history.js": "./js/history.js?v=20261230a",
+        "./js/lasso.js": "./js/lasso.js?v=20261230a",
+        "./js/main.js": "./js/main.js?v=20261230a",
+        "./js/notes.js": "./js/notes.js?v=20261230a",
+        "./js/pages-drawer.js": "./js/pages-drawer.js?v=20261230a",
+        "./js/pdf.js": "./js/pdf.js?v=20261230a",
+        "./js/prefs.js": "./js/prefs.js?v=20261230a",
+        "./js/ruler.js": "./js/ruler.js?v=20261230a",
+        "./js/shapes.js": "./js/shapes.js?v=20261230a",
+        "./js/state.js": "./js/state.js?v=20261230a",
+        "./js/storage.js": "./js/storage.js?v=20261230a",
+        "./js/tabs.js": "./js/tabs.js?v=20261230a",
+        "./js/ui.js": "./js/ui.js?v=20261230a",
+        "./js/utils.js": "./js/utils.js?v=20261230a"
       }
     }
   </script>
@@ -41,60 +44,86 @@
 <body>
   <section id="home-view">
     <header class="home-header">
-      <div class="brand">
-        <img src="./icon-192.png" alt="Trazo" class="brand-logo" width="36" height="36" />
-        <p class="brand-sub">Notas y PDFs editables · Sincronización en la nube</p>
+      <div class="home-header-inner">
+        <div class="brand">
+          <img src="./icon-192.png" alt="Trazo" class="brand-logo" width="38" height="38" />
+          <div class="brand-copy">
+            <div class="brand-title-row">
+              <h1 class="brand-name">TRAZO</h1>
+              <span class="brand-editorial">notas y pdfs</span>
+            </div>
+            <p class="brand-sub">BY BRIMA STUDIO · SINCRONIZACIÓN EN LA NUBE</p>
+          </div>
+        </div>
+        <div class="group">
+          <button id="btn-resume-tabs" class="btn hidden" type="button" title="Volver a tus pestañas abiertas">↩ Pestañas</button>
+          <button id="btn-new" class="btn btn-primary" type="button" title="Atajo: N">+ Hoja A4</button>
+          <button id="btn-upload" class="btn" type="button">Subir PDF</button>
+          <button id="btn-login" class="btn btn-ok" type="button">Conectar Google</button>
+          <span id="user-chip" class="chip hidden"></span>
+          <button id="btn-sync-all" class="btn hidden" type="button">↻ Sincronizar</button>
+          <button id="btn-logout" class="btn btn-bad hidden" type="button">Salir</button>
+          <input id="pdf-input" type="file" accept="application/pdf,.pdf" class="hidden" />
+        </div>
       </div>
-      <div class="group">
-        <button id="btn-resume-tabs" class="btn hidden" type="button" title="Volver a tus pestañas abiertas">↩ Pestañas</button>
-        <button id="btn-new" class="btn btn-primary" type="button" title="Atajo: N">+ Hoja A4</button>
-        <button id="btn-upload" class="btn" type="button">Subir PDF</button>
-        <button id="btn-login" class="btn btn-ok" type="button">Conectar Google</button>
-        <span id="user-chip" class="chip hidden"></span>
-        <button id="btn-sync-all" class="btn hidden" type="button">↻ Sincronizar</button>
-        <button id="btn-logout" class="btn btn-bad hidden" type="button">Salir</button>
-        <input id="pdf-input" type="file" accept="application/pdf,.pdf" class="hidden" />
-      </div>
+      <span class="brima-bar brima-bar-sm" aria-hidden="true"></span>
     </header>
 
     <main class="home-body">
-      <nav id="folders-bar" class="folders-bar" aria-label="Carpetas"></nav>
+      <div class="home-container">
+        <nav id="folders-bar" class="folders-bar" aria-label="Carpetas"></nav>
 
-      <div id="folder-context" class="folder-context hidden">
-        <span class="folder-ctx-label">Carpeta:<strong id="folder-ctx-name"></strong></span>
-        <div class="group">
-          <button id="btn-rename-folder" class="btn btn-sm" type="button">Renombrar</button>
-          <button id="btn-del-folder" class="btn btn-sm btn-bad" type="button">Borrar carpeta</button>
+        <div id="folder-context" class="folder-context hidden">
+          <span class="folder-ctx-label">Carpeta:<strong id="folder-ctx-name"></strong></span>
+          <div class="group">
+            <button id="btn-rename-folder" class="btn btn-sm" type="button">Renombrar</button>
+            <button id="btn-del-folder" class="btn btn-sm btn-bad" type="button">Borrar carpeta</button>
+          </div>
+        </div>
+
+        <div class="home-controls">
+          <input id="search" class="search" type="search" placeholder="Buscar notas… (atajo /)" aria-label="Buscar notas" />
+          <div class="group">
+            <select id="sort-notes" class="tool-select" aria-label="Ordenar notas">
+              <option value="recent">Más recientes</option>
+              <option value="title">Título A–Z</option>
+              <option value="pages">Más páginas</option>
+            </select>
+            <button id="btn-select-mode" class="btn" type="button" aria-pressed="false">☑ Seleccionar</button>
+          </div>
+        </div>
+
+        <div id="bulk-bar" class="bulk-bar hidden" role="region" aria-label="Acciones múltiples">
+          <span class="bulk-count"><strong id="sel-count">0</strong> seleccionadas</span>
+          <div class="group">
+            <button id="btn-sel-all" class="btn btn-sm" type="button">Sel. visibles</button>
+            <button id="btn-bulk-move" class="btn btn-sm" type="button">Mover</button>
+            <button id="btn-bulk-del" class="btn btn-sm btn-bad" type="button">Borrar</button>
+            <button id="btn-sel-cancel" class="btn btn-sm" type="button">Cancelar</button>
+          </div>
+        </div>
+
+        <div id="grid" class="grid"></div>
+        <div id="empty" class="empty hidden">
+          <h2 id="empty-title"></h2>
+          <p id="empty-desc"></p>
         </div>
       </div>
 
-      <div class="home-controls">
-        <input id="search" class="search" type="search" placeholder="Buscar notas… (atajo /)" aria-label="Buscar notas" />
-        <div class="group">
-          <select id="sort-notes" class="tool-select" aria-label="Ordenar notas">
-            <option value="recent">Más recientes</option>
-            <option value="title">Título A–Z</option>
-            <option value="pages">Más páginas</option>
-          </select>
-          <button id="btn-select-mode" class="btn" type="button" aria-pressed="false">☑ Seleccionar</button>
+      <footer class="home-footer">
+        <div class="home-footer-inner">
+          <div class="brima-signature">
+            <span class="brima-lockup" aria-label="BRIMA studio">
+              <span class="brima-lockup-word">BRIMA</span>
+              <span class="brima-lockup-bar" aria-hidden="true"></span>
+              <span class="brima-lockup-studio">studio</span>
+            </span>
+            <span class="brima-sig-sep" aria-hidden="true"></span>
+            <span class="brima-handle">@brimastudio1</span>
+          </div>
+          <p class="home-footer-meta">TRAZO · Notas y PDFs editables · Sin suscripción</p>
         </div>
-      </div>
-
-      <div id="bulk-bar" class="bulk-bar hidden" role="region" aria-label="Acciones múltiples">
-        <span class="bulk-count"><strong id="sel-count">0</strong> seleccionadas</span>
-        <div class="group">
-          <button id="btn-sel-all" class="btn btn-sm" type="button">Sel. visibles</button>
-          <button id="btn-bulk-move" class="btn btn-sm" type="button">Mover</button>
-          <button id="btn-bulk-del" class="btn btn-sm btn-bad" type="button">Borrar</button>
-          <button id="btn-sel-cancel" class="btn btn-sm" type="button">Cancelar</button>
-        </div>
-      </div>
-
-      <div id="grid" class="grid"></div>
-      <div id="empty" class="empty hidden">
-        <h2 id="empty-title"></h2>
-        <p id="empty-desc"></p>
-      </div>
+      </footer>
     </main>
 
     <div id="drop-overlay" class="drop-overlay hidden" aria-hidden="true">
@@ -260,6 +289,7 @@
         </button>
       </div>
     </header>
+    <span class="brima-bar brima-bar-sm editor-brima-bar" aria-hidden="true"></span>
 
     <!-- Menú desplegable (•••) del editor -->
     <div id="editor-more-menu" class="editor-menu" popover="auto" role="menu" aria-label="Opciones del documento">
@@ -413,14 +443,14 @@
         <div class="dock-colors" role="group" aria-label="Colores">
           <button type="button" class="swatch" data-color="#dc2626" style="background:#dc2626" aria-label="Rojo"></button>
           <button type="button" class="swatch" data-color="#facc15" style="background:#facc15" aria-label="Amarillo"></button>
-          <button type="button" class="swatch" data-color="#2563eb" style="background:#2563eb" aria-label="Azul"></button>
-          <button type="button" class="swatch" data-color="#16a34a" style="background:#16a34a" aria-label="Verde"></button>
+          <button type="button" class="swatch" data-color="#2948B8" style="background:#2948B8" aria-label="Azul Cobalto"></button>
+          <button type="button" class="swatch" data-color="#00A859" style="background:#00A859" aria-label="Verde Esmeralda"></button>
           <button type="button" class="swatch" data-color="#7c3aed" style="background:#7c3aed" aria-label="Violeta"></button>
-          <button type="button" class="swatch active" data-color="#1C1B19" style="background:#1C1B19" aria-label="Carbón"></button>
+          <button type="button" class="swatch active" data-color="#0A0A0A" style="background:#0A0A0A" aria-label="Negro Profundo"></button>
           <button type="button" class="swatch" data-color="#f97316" style="background:#f97316" aria-label="Naranja"></button>
           <label class="swatch swatch-custom" title="Color personalizado">
             <span class="sr-only">Color personalizado</span>
-            <input id="custom-color" type="color" value="#1C1B19" aria-label="Color personalizado" />
+            <input id="custom-color" type="color" value="#0A0A0A" aria-label="Color personalizado" />
           </label>
         </div>
       </div>
@@ -485,6 +515,6 @@
 
   <div id="toast" class="hidden" role="status" aria-live="polite"></div>
 
-  <script type="module" src="./js/main.js?v=20261220f"></script>
+  <script type="module" src="./js/main.js?v=20261230a"></script>
 </body>
 </html>

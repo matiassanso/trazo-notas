@@ -85,7 +85,7 @@ export async function renderPage(view, myId) {
   const ctx = view.pdfC.getContext('2d');
   const isPdfPage = Boolean(state.pdfDoc && view.index < state.pdfDoc.numPages);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = isPdfPage ? '#fff' : '#FCFBF8';
+  ctx.fillStyle = isPdfPage ? '#FFFFFF' : '#F5F5F5';
   ctx.fillRect(0, 0, view.pdfC.width, view.pdfC.height);
 
   try {

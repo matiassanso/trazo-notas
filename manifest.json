@@ -1,13 +1,13 @@
 {
-  "name": "Trazo — Estudio de Notas y PDFs",
+  "name": "Trazo — by BRIMA studio",
   "short_name": "Trazo",
-  "description": "Notas y anotación de PDFs con sincronización en Firebase.",
+  "description": "Notas y anotación de PDFs por BRIMA studio (@brimastudio1). Sin suscripción, con sincronización opcional en la nube.",
   "start_url": "/trazo-notas/",
   "scope": "/trazo-notas/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#07080A",
-  "theme_color": "#07080A",
+  "background_color": "#0A0A0A",
+  "theme_color": "#0A0A0A",
   "icons": [
     {
       "src": "./icon-192.png",

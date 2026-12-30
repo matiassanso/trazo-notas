@@ -140,7 +140,7 @@ function dominantStrokeColor(strokes) {
     if (!s.color || isHighlighterTool(s.tool)) continue;
     counts.set(s.color, (counts.get(s.color) || 0) + 1);
   }
-  let best = state.color || '#1C1B19';
+  let best = state.color || '#0A0A0A';
   let bestCount = 0;
   for (const [hex, count] of counts.entries()) {
     if (count > bestCount) {
@@ -148,7 +148,7 @@ function dominantStrokeColor(strokes) {
       bestCount = count;
     }
   }
-  return best === '#facc15' ? '#1C1B19' : best;
+  return best === '#facc15' ? '#0A0A0A' : best;
 }
 
 /* ===== Nivel 1: Web Handwriting Recognition API nativa del navegador ===== */

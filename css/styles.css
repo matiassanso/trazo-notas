@@ -1,23 +1,51 @@
+/* ==========================================================================
+   TRAZO — by BRIMA studio (@brimastudio1)
+   Estilos de aplicación basados en Manual de Identidad Visual v1.2
+   y Anexo Técnico v1.1 (css/brima-tokens.css)
+   ========================================================================== */
+
 :root {
-  --bg: #07080A;
-  --panel: rgba(28, 27, 25, 0.94);
-  --card: #1C1B19;
-  --hover: #262421;
-  --border: rgba(252, 251, 248, 0.08);
-  --gold: rgba(194, 168, 120, 0.34);
-  --text: #FCFBF8;
-  --muted: #9E988E;
-  --on-accent: #07080A;
-  --accent: #C2A878;
-  --accent-h: #D4BE94;
-  --accent-soft: rgba(194, 168, 120, 0.14);
-  --ok: #63A375;
-  --ok-soft: rgba(99, 163, 117, 0.15);
-  --warn-soft: rgba(214, 162, 76, 0.16);
-  --bad: #C85A53;
-  --bad-soft: rgba(200, 90, 83, 0.16);
-  --serif: "Lora", Georgia, serif;
-  --sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+  accent-color: var(--brima-emerald);
+
+  /* Semantic Dark Theme (Principal Oscura — prioritaria) */
+  --bg: var(--brima-black);
+  --panel: rgba(10, 10, 10, 0.96);
+  --card: var(--brima-surface-dark);
+  --hover: #1C1C1C;
+  --border: var(--brima-border-dark);
+  --border-strong: #3A3A3A;
+  --text: var(--brima-white);
+  --text-body-color: var(--brima-off-white);
+  --muted: #9E9E9E;
+  --on-accent: var(--brima-black);
+
+  /* Acento sobre oscuro: Verde Esmeralda (#00A859 = 6.36:1 AA sobre #0A0A0A)
+     Nota WCAG: nunca usar Azul Cobalto (#2948B8) para texto sobre #0A0A0A. */
+  --accent: var(--brima-emerald);
+  --accent-h: #14C26E;
+  --accent-soft: rgba(0, 168, 89, 0.14);
+  --accent-border: rgba(0, 168, 89, 0.48);
+
+  /* Estados semánticos sobre oscuro */
+  --ok: var(--brima-emerald);
+  --ok-soft: rgba(0, 168, 89, 0.14);
+  --ok-text: #4ADE97;
+  --warn-soft: rgba(235, 196, 122, 0.14);
+  --warn-text: #F0CB85;
+  --bad: #E05A52;
+  --bad-soft: rgba(224, 90, 82, 0.15);
+  --bad-text: #F2A29D;
+
+  /* Familias tipográficas oficiales */
+  --display: var(--font-display);
+  --serif: var(--font-editorial);
+  --sans: var(--font-ui);
+
+  /* Scrollbars */
+  --scrollbar-track: var(--brima-black);
+  --scrollbar-thumb: #3A3A3A;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 * {
@@ -30,9 +58,11 @@ body {
   margin: 0;
   width: 100%;
   height: 100%;
-  background: radial-gradient(circle at 12% 0, rgba(194, 168, 120, 0.07), transparent 44%), var(--bg);
+  background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
@@ -65,6 +95,25 @@ select {
   border: 0;
 }
 
+/* ===== Firma cromática BRIMA (90deg #00A859 → #2948B8, 0px, sin sombras) ===== */
+
+.brima-bar {
+  display: block;
+  width: 100%;
+  height: var(--brima-bar-height-md);
+  background: var(--brima-gradient);
+  border-radius: var(--radius-editorial);
+  flex-shrink: 0;
+}
+
+.brima-bar-sm {
+  height: var(--brima-bar-height-sm);
+}
+
+.brima-bar-lg {
+  height: var(--brima-bar-height-lg);
+}
+
 /* ===== Vistas principales ===== */
 
 #home-view,
@@ -78,44 +127,90 @@ select {
 
 .home-header {
   display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  backdrop-filter: blur(12px);
+  z-index: 20;
+}
+
+.home-header-inner {
+  width: min(calc(var(--grid-max-width) + var(--grid-margin-desktop) * 2), 100%);
+  margin-inline: auto;
+  padding: calc(var(--space-unit) * 2) var(--grid-margin-desktop);
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 14px 24px;
-  background: var(--panel);
-  backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--border);
+  gap: calc(var(--space-unit) * 2);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 13px;
+  gap: calc(var(--space-unit) * 2);
 }
 
 .brand-logo {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-editorial);
+  border: 1px solid var(--border);
   object-fit: cover;
   flex-shrink: 0;
 }
 
+.brand-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brand-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--space-unit) * 1.25);
+  flex-wrap: wrap;
+}
+
+.brand-name {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.015em;
+  text-transform: uppercase;
+  color: var(--brima-white);
+}
+
+.brand-editorial {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.05rem;
+  line-height: 1.1;
+  color: var(--brima-off-white);
+}
+
 .brand-sub {
   margin: 0;
-  font-size: 0.78rem;
-  color: var(--muted);
+  font-family: var(--display);
+  font-size: var(--text-kicker);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--brima-emerald);
 }
 
 .group {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: var(--space-unit);
   align-items: center;
 }
 
-/* ===== Botones y chips ===== */
+/* ===== Botones y chips (geometría editorial 0px / micro 2px) ===== */
 
 .btn {
   display: inline-flex;
@@ -123,19 +218,21 @@ select {
   justify-content: center;
   gap: 6px;
   padding: 8px 14px;
-  border-radius: 9px;
+  border-radius: var(--radius-ui-micro);
   border: 1px solid var(--border);
   background: var(--card);
-  font-size: 0.84rem;
+  color: var(--text);
+  font-size: var(--text-caption);
   font-weight: 500;
+  letter-spacing: 0.01em;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
   white-space: nowrap;
 }
 
 .btn:hover {
   background: var(--hover);
-  border-color: var(--gold);
+  border-color: var(--border-strong);
 }
 
 .btn:active {
@@ -145,7 +242,7 @@ select {
 .btn-sm {
   padding: 6px 10px;
   font-size: 0.78rem;
-  border-radius: 8px;
+  border-radius: var(--radius-ui-micro);
 }
 
 .btn-primary {
@@ -158,22 +255,33 @@ select {
 .btn-primary:hover {
   background: var(--accent-h);
   border-color: var(--accent-h);
+  color: var(--on-accent);
 }
 
 .btn-ok {
   background: var(--ok-soft);
-  border-color: rgba(99, 163, 117, 0.42);
-  color: #9BD3AA;
+  border-color: var(--accent-border);
+  color: var(--ok-text);
+}
+
+.btn-ok:hover {
+  background: rgba(0, 168, 89, 0.22);
+  border-color: var(--accent);
 }
 
 .btn-bad {
   background: var(--bad-soft);
-  border-color: rgba(200, 90, 83, 0.36);
-  color: #E59893;
+  border-color: rgba(224, 90, 82, 0.42);
+  color: var(--bad-text);
+}
+
+.btn-bad:hover {
+  background: rgba(224, 90, 82, 0.24);
+  border-color: var(--bad);
 }
 
 .btn:disabled {
-  opacity: 0.45;
+  opacity: 0.42;
   cursor: not-allowed;
 }
 
@@ -181,27 +289,35 @@ select {
   font-size: 0.76rem;
   font-weight: 500;
   padding: 6px 11px;
-  border-radius: 999px;
+  border-radius: var(--radius-ui-micro);
   background: var(--ok-soft);
-  border: 1px solid rgba(99, 163, 117, 0.38);
-  color: #9BD3AA;
+  border: 1px solid var(--accent-border);
+  color: var(--ok-text);
 }
 
-/* ===== Cuerpo principal y carpetas ===== */
+/* ===== Cuerpo principal, grilla 8px y carpetas ===== */
 
 .home-body {
   flex: 1;
   overflow-y: auto;
-  padding: 20px 24px 40px;
+  display: flex;
+  flex-direction: column;
+}
+
+.home-container {
+  flex: 1 0 auto;
+  width: min(calc(var(--grid-max-width) + var(--grid-margin-desktop) * 2), 100%);
+  margin-inline: auto;
+  padding: calc(var(--space-unit) * 4) var(--grid-margin-desktop) calc(var(--space-unit) * 6);
 }
 
 .folders-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-unit);
   overflow-x: auto;
-  padding-bottom: 6px;
-  margin-bottom: 12px;
+  padding-bottom: var(--space-unit);
+  margin-bottom: calc(var(--space-unit) * 2);
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
 }
@@ -209,22 +325,23 @@ select {
 .folder-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 7px 13px;
-  border-radius: 999px;
+  border-radius: var(--radius-ui-micro);
   border: 1px solid var(--border);
   background: var(--card);
-  color: var(--text);
-  font-size: 0.82rem;
+  color: var(--text-body-color);
+  font-size: var(--text-caption);
   font-weight: 500;
   cursor: pointer;
   flex-shrink: 0;
-  transition: background 0.15s, border-color 0.15s;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .folder-chip:hover {
   background: var(--hover);
-  border-color: var(--gold);
+  border-color: var(--border-strong);
+  color: var(--text);
 }
 
 .folder-chip.active {
@@ -235,22 +352,30 @@ select {
 }
 
 .folder-count {
-  font-size: 0.7rem;
+  font-family: var(--display);
+  font-size: var(--text-kicker);
+  font-weight: 500;
+  letter-spacing: 0.06em;
   padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(252, 251, 248, 0.1);
+  border-radius: var(--radius-editorial);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--muted);
 }
 
 .folder-chip.active .folder-count {
-  background: rgba(7, 8, 10, 0.18);
+  background: rgba(10, 10, 10, 0.22);
   color: var(--on-accent);
 }
 
 .folder-chip-add {
   border-style: dashed;
-  border-color: var(--gold);
-  color: var(--accent-h);
+  border-color: var(--accent-border);
+  color: var(--ok-text);
+}
+
+.folder-chip-add:hover {
+  border-color: var(--accent);
+  color: var(--ok-text);
 }
 
 .folder-context {
@@ -259,24 +384,26 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 14px;
-  margin-bottom: 12px;
-  border-radius: 10px;
-  background: rgba(28, 27, 25, 0.65);
+  padding: 10px 16px;
+  margin-bottom: calc(var(--space-unit) * 2);
+  border-radius: var(--radius-editorial);
+  background: var(--card);
   border: 1px solid var(--border);
+  border-left: 2px solid var(--accent);
 }
 
 .folder-ctx-label {
-  font-size: 0.84rem;
+  font-size: var(--text-caption);
   color: var(--muted);
 }
 
 .folder-ctx-label strong {
   color: var(--text);
   font-family: var(--serif);
-  font-size: 0.98rem;
-  font-weight: 600;
-  margin-left: 4px;
+  font-style: italic;
+  font-size: 1.05rem;
+  font-weight: 400;
+  margin-left: 6px;
 }
 
 /* ===== Controles y barra de selección múltiple ===== */
@@ -286,19 +413,24 @@ select {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: calc(var(--space-unit) * 1.5);
+  margin-bottom: calc(var(--space-unit) * 3);
 }
 
 .search {
   flex: 1;
-  min-width: 200px;
-  max-width: 420px;
+  min-width: 220px;
+  max-width: 440px;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-ui-micro);
   border: 1px solid var(--border);
   background: var(--card);
-  font-size: 0.86rem;
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.search::placeholder {
+  color: var(--muted);
 }
 
 .search:focus {
@@ -315,44 +447,42 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 14px;
-  margin-bottom: 16px;
-  border-radius: 12px;
-  background: rgba(38, 36, 33, 0.96);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--gold);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  padding: 12px 16px;
+  margin-bottom: calc(var(--space-unit) * 2.5);
+  border-radius: var(--radius-editorial);
+  background: var(--card);
+  border: 1px solid var(--accent);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
 }
 
 .bulk-count {
   font-size: 0.84rem;
-  color: var(--text);
+  color: var(--text-body-color);
 }
 
 .bulk-count strong {
-  color: var(--accent-h);
+  color: var(--ok-text);
 }
 
-/* ===== Grilla y tarjetas ===== */
+/* ===== Grilla editorial y tarjetas ===== */
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--grid-gutter);
 }
 
 .note-card {
   position: relative;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px;
+  border-radius: var(--radius-editorial);
+  padding: calc(var(--space-unit) * 2.5);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
+  gap: calc(var(--space-unit) * 2);
   cursor: pointer;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
   transition: transform 0.15s, border-color 0.15s, background 0.15s;
   user-select: none;
 }
@@ -360,13 +490,13 @@ select {
 .note-card:hover {
   transform: translateY(-2px);
   background: var(--hover);
-  border-color: var(--gold);
+  border-color: var(--border-strong);
 }
 
 .note-card.selected {
   border-color: var(--accent);
-  background: rgba(194, 168, 120, 0.09);
-  box-shadow: 0 0 0 1px var(--accent), 0 10px 26px rgba(0, 0, 0, 0.45);
+  background: rgba(0, 168, 89, 0.08);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .card-top-row {
@@ -374,38 +504,45 @@ select {
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 6px;
 }
 
 .badge {
-  font-size: 0.66rem;
-  font-weight: 600;
+  font-family: var(--display);
+  font-size: var(--text-kicker);
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
   padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-h);
+  border-radius: var(--radius-ui-micro);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  color: var(--brima-off-white);
 }
 
 .badge-cloud {
   background: var(--ok-soft);
-  color: #9BD3AA;
+  border-color: var(--accent-border);
+  color: var(--ok-text);
 }
 
 .badge-dirty {
   background: var(--warn-soft);
-  color: #EBC47A;
+  border-color: rgba(235, 196, 122, 0.36);
+  color: var(--warn-text);
 }
 
 .badge-folder {
-  background: rgba(252, 251, 248, 0.07);
+  font-family: var(--sans);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--border);
   color: var(--muted);
   text-transform: none;
   letter-spacing: 0.01em;
@@ -416,9 +553,9 @@ select {
   width: 24px;
   height: 24px;
   min-width: 24px;
-  border-radius: 7px;
-  border: 1.5px solid rgba(252, 251, 248, 0.28);
-  background: rgba(7, 8, 10, 0.45);
+  border-radius: var(--radius-ui-micro);
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg);
   display: grid;
   place-items: center;
   padding: 0;
@@ -430,7 +567,7 @@ select {
 }
 
 .card-check:hover {
-  border-color: var(--accent-h);
+  border-color: var(--accent);
 }
 
 .note-card.selected .card-check {
@@ -440,16 +577,18 @@ select {
 
 .note-title {
   margin: 0;
-  font-family: var(--serif);
-  font-size: 1.12rem;
+  font-family: var(--sans);
+  font-size: 1.05rem;
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.38;
+  letter-spacing: -0.005em;
+  color: var(--text);
   word-break: break-word;
 }
 
 .note-meta {
-  margin: 5px 0 0;
-  font-size: 0.75rem;
+  margin: 6px 0 0;
+  font-size: 0.76rem;
   color: var(--muted);
 }
 
@@ -476,37 +615,139 @@ select {
 
 .empty {
   text-align: center;
-  padding: 64px 20px;
+  padding: calc(var(--space-unit) * 10) calc(var(--space-unit) * 3);
   color: var(--muted);
-  max-width: 460px;
+  max-width: 520px;
   margin: 0 auto;
 }
 
 .empty h2 {
-  font-family: var(--serif);
-  font-size: 1.45rem;
-  font-weight: 500;
+  font-family: var(--display);
+  font-size: var(--text-h2);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
   color: var(--text);
-  margin: 0 0 8px;
+  margin: 0 0 12px;
+}
+
+.empty p {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: var(--text-editorial-sm);
+  line-height: 1.45;
+  color: var(--brima-off-white);
+}
+
+.empty p strong {
+  font-family: var(--sans);
+  font-style: normal;
+  font-weight: 600;
+  color: var(--ok-text);
+}
+
+/* ===== Footer institucional BRIMA studio (@brimastudio1) ===== */
+
+.home-footer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  background: var(--brima-black);
+}
+
+.home-footer-inner {
+  width: min(calc(var(--grid-max-width) + var(--grid-margin-desktop) * 2), 100%);
+  margin-inline: auto;
+  padding: calc(var(--space-unit) * 3) var(--grid-margin-desktop);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--space-unit) * 2);
+}
+
+.brima-signature {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-unit) * 2);
+}
+
+/* Logotipo BRIMA studio respetando Anexo Técnico v1.1 (resguardo >= 0.5 X) */
+.brima-lockup {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 8px;
+}
+
+.brima-lockup-word {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--brima-white);
+}
+
+.brima-lockup-bar {
+  display: block;
+  width: 100%;
+  height: var(--brima-bar-height-sm);
+  margin-block: 3px;
+  background: var(--brima-gradient);
+  border-radius: var(--radius-editorial);
+}
+
+.brima-lockup-studio {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 0.78rem;
+  line-height: 1;
+  color: var(--brima-off-white);
+}
+
+.brima-sig-sep {
+  width: 1px;
+  height: 24px;
+  background: var(--border);
+}
+
+.brima-handle {
+  font-family: var(--display);
+  font-size: var(--text-kicker);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--brima-emerald);
+}
+
+.home-footer-meta {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--muted);
 }
 
 /* ===== Modales nativos (<dialog>) ===== */
 
 dialog.modal {
-  width: min(400px, calc(100vw - 36px));
+  width: min(420px, calc(100vw - 32px));
   margin: auto;
-  padding: 20px;
+  padding: calc(var(--space-unit) * 3);
   background: var(--card);
   color: var(--text);
-  border: 1px solid var(--gold);
-  border-radius: 14px;
-  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.65);
+  border: 1px solid var(--border-strong);
+  border-top: 2px solid var(--accent);
+  border-radius: var(--radius-editorial);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.75);
 }
 
 dialog.modal[open] {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: calc(var(--space-unit) * 2);
 }
 
 dialog.modal:modal {
@@ -514,7 +755,7 @@ dialog.modal:modal {
 }
 
 dialog.modal::backdrop {
-  background: rgba(7, 8, 10, 0.76);
+  background: rgba(10, 10, 10, 0.8);
   backdrop-filter: blur(6px);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -523,23 +764,27 @@ dialog.modal::backdrop {
 .modal-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: calc(var(--space-unit) * 2);
 }
 
 .modal-title {
   margin: 0;
-  font-family: var(--serif);
-  font-size: 1.25rem;
+  font-family: var(--display);
+  font-size: var(--text-h3);
   font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
   color: var(--text);
 }
 
 .modal-input {
   width: 100%;
   padding: 10px 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-ui-micro);
   border: 1px solid var(--border);
   background: var(--bg);
+  color: var(--text);
   font-size: 0.9rem;
 }
 
@@ -563,7 +808,7 @@ dialog.modal::backdrop {
   justify-content: space-between;
   width: 100%;
   padding: 9px 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-ui-micro);
   border: 1px solid var(--border);
   background: var(--bg);
   font-size: 0.86rem;
@@ -574,18 +819,21 @@ dialog.modal::backdrop {
 
 .move-opt:hover {
   background: var(--hover);
-  border-color: var(--gold);
+  border-color: var(--border-strong);
 }
 
 .move-opt.active {
   border-color: var(--accent);
   background: var(--accent-soft);
-  color: var(--accent-h);
+  color: var(--ok-text);
   font-weight: 600;
 }
 
 .move-opt-tag {
-  font-size: 0.72rem;
+  font-family: var(--display);
+  font-size: var(--text-kicker);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .move-new-row {
@@ -609,8 +857,8 @@ dialog.modal::backdrop {
   gap: 2px;
   height: 36px;
   padding: 4px 6px 0;
-  background: #100F0E;
-  border-bottom: 1px solid rgba(252, 251, 248, 0.06);
+  background: var(--brima-black);
+  border-bottom: 1px solid var(--border);
   z-index: 22;
 }
 
@@ -621,7 +869,7 @@ dialog.modal::backdrop {
   min-width: 34px;
   height: 30px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-ui-micro);
   background: transparent;
   color: var(--muted);
   font-size: 1.15rem;
@@ -632,7 +880,7 @@ dialog.modal::backdrop {
 }
 
 .tabbar-btn:hover {
-  background: rgba(252, 251, 248, 0.08);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text);
 }
 
@@ -659,8 +907,8 @@ dialog.modal::backdrop {
   min-width: 112px;
   max-width: 260px;
   padding: 0 8px 0 11px;
-  border-radius: 9px 9px 0 0;
-  background: rgba(252, 251, 248, 0.03);
+  border-radius: var(--radius-editorial);
+  background: rgba(255, 255, 255, 0.03);
   border: 1px solid transparent;
   border-bottom: 0;
   color: var(--muted);
@@ -672,13 +920,14 @@ dialog.modal::backdrop {
 }
 
 .doc-tab:hover {
-  background: rgba(252, 251, 248, 0.07);
+  background: rgba(255, 255, 255, 0.07);
   color: var(--text);
 }
 
 .doc-tab.active {
-  background: #1B1A18;
-  border-color: rgba(252, 251, 248, 0.09);
+  background: var(--card);
+  border-color: var(--border);
+  border-top: 2px solid var(--accent);
   color: var(--text);
   font-weight: 600;
 }
@@ -687,8 +936,8 @@ dialog.modal::backdrop {
   width: 6px;
   height: 6px;
   min-width: 6px;
-  border-radius: 999px;
-  background: rgba(252, 251, 248, 0.25);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
 }
 
 .tab-dot.synced {
@@ -696,7 +945,7 @@ dialog.modal::backdrop {
 }
 
 .tab-dot.dirty {
-  background: #EBC47A;
+  background: var(--warn-text);
 }
 
 .tab-title-text {
@@ -712,7 +961,7 @@ dialog.modal::backdrop {
   min-width: 0;
   width: 100%;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-ui-micro);
   background: transparent;
   color: var(--text);
   font-size: 0.8rem;
@@ -722,8 +971,8 @@ dialog.modal::backdrop {
 }
 
 .tab-title-input:focus {
-  background: rgba(7, 8, 10, 0.55);
-  box-shadow: 0 0 0 1px var(--gold);
+  background: rgba(10, 10, 10, 0.75);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .tab-close {
@@ -733,7 +982,7 @@ dialog.modal::backdrop {
   height: 20px;
   min-width: 20px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-ui-micro);
   background: transparent;
   color: var(--muted);
   font-size: 0.95rem;
@@ -745,7 +994,7 @@ dialog.modal::backdrop {
 }
 
 .tab-close:hover {
-  background: rgba(252, 251, 248, 0.12);
+  background: rgba(255, 255, 255, 0.12);
   color: var(--text);
   opacity: 1;
 }
@@ -758,10 +1007,9 @@ dialog.modal::backdrop {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 42px;
+  height: 44px;
   padding: 0 10px;
-  background: #1B1A18;
-  border-bottom: 1px solid var(--border);
+  background: var(--card);
   z-index: 20;
 }
 
@@ -785,16 +1033,16 @@ dialog.modal::backdrop {
   height: 34px;
   min-width: 34px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--radius-ui-micro);
   background: transparent;
-  color: rgba(252, 251, 248, 0.84);
+  color: rgba(245, 245, 245, 0.86);
   padding: 0;
   cursor: pointer;
   transition: background 0.14s, border-color 0.14s, color 0.14s;
 }
 
 .gn-icon-btn:hover {
-  background: rgba(252, 251, 248, 0.08);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text);
 }
 
@@ -810,26 +1058,29 @@ dialog.modal::backdrop {
 }
 
 .pill {
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-family: var(--display);
+  font-size: var(--text-kicker);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-ui-micro);
   border: 1px solid var(--border);
-  background: var(--card);
+  background: var(--bg);
   color: var(--muted);
   white-space: nowrap;
 }
 
 .pill.synced {
   background: var(--ok-soft);
-  border-color: rgba(99, 163, 117, 0.42);
-  color: #9BD3AA;
+  border-color: var(--accent-border);
+  color: var(--ok-text);
 }
 
 .pill.dirty {
   background: var(--warn-soft);
-  border-color: rgba(214, 162, 76, 0.45);
-  color: #EBC47A;
+  border-color: rgba(235, 196, 122, 0.45);
+  color: var(--warn-text);
 }
 
 .page-nav {
@@ -847,8 +1098,8 @@ dialog.modal::backdrop {
   width: 24px;
   height: 26px;
   border: 1px solid var(--border);
-  border-radius: 7px;
-  background: rgba(7, 8, 10, 0.35);
+  border-radius: var(--radius-ui-micro);
+  background: var(--bg);
   color: var(--text);
   font-size: 0.9rem;
   padding: 0;
@@ -857,15 +1108,15 @@ dialog.modal::backdrop {
 
 .gn-mini-btn:hover {
   background: var(--hover);
-  border-color: var(--gold);
+  border-color: var(--border-strong);
 }
 
 .page-num-input {
   width: 38px;
   height: 26px;
   border: 1px solid var(--border);
-  border-radius: 7px;
-  background: rgba(7, 8, 10, 0.45);
+  border-radius: var(--radius-ui-micro);
+  background: var(--bg);
   color: var(--text);
   font-size: 0.76rem;
   font-weight: 600;
@@ -878,15 +1129,15 @@ dialog.modal::backdrop {
   border-color: var(--accent);
 }
 
-/* ===== Editor: Nivel 3 (Cápsula flotante de escritura estilo GoodNotes) ===== */
+/* ===== Editor: Nivel 3 (Barra flotante de escritura) ===== */
 
 .pen-dock-wrap {
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 5px;
-  padding: 7px 10px 4px;
+  gap: 6px;
+  padding: 8px 10px 4px;
   background: var(--bg);
   z-index: 19;
 }
@@ -896,10 +1147,10 @@ dialog.modal::backdrop {
   align-items: center;
   gap: 8px;
   padding: 4px 10px 4px 12px;
-  border-radius: 999px;
-  background: rgba(194, 168, 120, 0.14);
-  border: 1px solid rgba(194, 168, 120, 0.45);
-  color: var(--accent-h);
+  border-radius: var(--radius-ui-micro);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--ok-text);
   font-size: 0.74rem;
   font-weight: 600;
   max-width: 100%;
@@ -908,15 +1159,15 @@ dialog.modal::backdrop {
 }
 
 .scribble-pill-btn {
-  border: 1px solid rgba(252, 251, 248, 0.18);
-  border-radius: 999px;
-  background: rgba(28, 27, 25, 0.75);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-ui-micro);
+  background: var(--card);
   color: var(--text);
   font-size: 0.71rem;
   font-weight: 600;
   padding: 2px 9px;
   cursor: pointer;
-  transition: background 0.12s, border-color 0.12s;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
 }
 
 .scribble-pill-btn:hover {
@@ -931,9 +1182,9 @@ dialog.modal::backdrop {
   gap: 6px;
   max-width: 100%;
   padding: 4px 10px;
-  border-radius: 16px;
-  background: rgba(28, 27, 25, 0.96);
-  border: 1px solid rgba(252, 251, 248, 0.14);
+  border-radius: var(--radius-ui-micro);
+  background: var(--card);
+  border: 1px solid var(--border-strong);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
   overflow-x: auto;
   scrollbar-width: none;
@@ -954,7 +1205,7 @@ dialog.modal::backdrop {
 .dock-sep {
   width: 1px;
   height: 22px;
-  background: rgba(252, 251, 248, 0.12);
+  background: var(--border);
   flex-shrink: 0;
   margin: 0 2px;
 }
@@ -967,9 +1218,9 @@ dialog.modal::backdrop {
   height: 34px;
   min-width: 34px;
   border: 1.5px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--radius-ui-micro);
   background: transparent;
-  color: rgba(252, 251, 248, 0.82);
+  color: rgba(245, 245, 245, 0.84);
   padding: 0;
   cursor: pointer;
   flex-shrink: 0;
@@ -983,21 +1234,22 @@ dialog.modal::backdrop {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #1C1B19;
-  border: 1.5px solid #1C1B19;
-  box-shadow: 0 0 0 1px rgba(252, 251, 248, 0.55);
+  background: var(--brima-black);
+  border: 1.5px solid var(--card);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6);
   pointer-events: none;
+  forced-color-adjust: none;
 }
 
 .dock-btn:hover:not(:disabled) {
-  background: rgba(252, 251, 248, 0.08);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text);
 }
 
 .dock-btn.active {
-  background: rgba(194, 168, 120, 0.22);
+  background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent-h);
+  color: var(--ok-text);
 }
 
 .dock-btn:disabled {
@@ -1010,8 +1262,9 @@ dialog.modal::backdrop {
   align-items: center;
   gap: 2px;
   padding: 2px 3px;
-  border-radius: 999px;
-  background: rgba(252, 251, 248, 0.06);
+  border-radius: var(--radius-ui-micro);
+  background: var(--bg);
+  border: 1px solid var(--border);
   flex-shrink: 0;
 }
 
@@ -1021,7 +1274,7 @@ dialog.modal::backdrop {
   width: 28px;
   height: 28px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-ui-micro);
   background: transparent;
   padding: 0;
   cursor: pointer;
@@ -1029,18 +1282,18 @@ dialog.modal::backdrop {
 }
 
 .width-dot:hover {
-  background: rgba(252, 251, 248, 0.09);
+  background: rgba(255, 255, 255, 0.09);
 }
 
 .width-dot.active {
-  background: rgba(252, 251, 248, 0.18);
-  box-shadow: inset 0 0 0 1px var(--gold);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .wline {
   display: block;
   width: 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-editorial);
   background: var(--text);
 }
 
@@ -1067,9 +1320,10 @@ dialog.modal::backdrop {
 .tool-btn:not(.gn-icon-btn):not(.dock-btn),
 .tool-select {
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-ui-micro);
   border: 1px solid var(--border);
   background: var(--card);
+  color: var(--text);
   font-size: 0.79rem;
   font-weight: 500;
   cursor: pointer;
@@ -1079,7 +1333,7 @@ dialog.modal::backdrop {
 .tool-btn:not(.gn-icon-btn):not(.dock-btn):hover,
 .tool-select:hover {
   background: var(--hover);
-  border-color: var(--gold);
+  border-color: var(--border-strong);
 }
 
 .tool-btn:not(.gn-icon-btn):not(.dock-btn).active {
@@ -1093,18 +1347,19 @@ dialog.modal::backdrop {
   width: 22px;
   height: 22px;
   min-width: 22px;
-  border-radius: 999px;
-  border: 2px solid rgba(252, 251, 248, 0.22);
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.28);
   cursor: pointer;
   padding: 0;
   flex-shrink: 0;
   transition: transform 0.12s, box-shadow 0.12s;
+  forced-color-adjust: none;
 }
 
 .swatch.active {
-  border-color: #FCFBF8;
+  border-color: var(--brima-white);
   transform: scale(1.1);
-  box-shadow: 0 0 0 2px #1C1B19, 0 0 0 4px var(--accent);
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent);
 }
 
 #scroll {
@@ -1112,8 +1367,8 @@ dialog.modal::backdrop {
   flex: 1;
   width: 100%;
   overflow: auto;
-  background: radial-gradient(circle at 50% 0, rgba(194, 168, 120, 0.05), transparent 55%), var(--bg);
-  padding: 12px 12px 56px;
+  background: var(--bg);
+  padding: 16px 12px 56px;
   touch-action: pan-x pan-y;
 }
 
@@ -1125,7 +1380,7 @@ dialog.modal::backdrop {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: var(--grid-gutter);
   width: max-content;
   min-width: 100%;
   transform-origin: top center;
@@ -1134,9 +1389,9 @@ dialog.modal::backdrop {
 .stage {
   position: relative;
   flex-shrink: 0;
-  background: #FCFBF8;
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.68);
-  border-radius: 3px;
+  background: var(--brima-off-white);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.65);
+  border-radius: var(--radius-editorial);
   overflow: hidden;
 }
 
@@ -1186,7 +1441,7 @@ dialog.modal::backdrop {
 .page-el {
   position: absolute;
   box-sizing: border-box;
-  border-radius: 6px;
+  border-radius: var(--radius-ui-micro);
   border: 1.5px solid transparent;
   user-select: none;
   pointer-events: none;
@@ -1196,9 +1451,10 @@ dialog.modal::backdrop {
   pointer-events: auto;
 }
 
+/* Sobre papel claro (#F5F5F5), Azul Cobalto (#2948B8) alcanza 7.10:1 AAA */
 .page-el.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px rgba(194, 168, 120, 0.45);
+  border-color: var(--brima-cobalt);
+  box-shadow: 0 0 0 1px rgba(41, 72, 184, 0.35);
 }
 
 .page-el-text {
@@ -1208,14 +1464,14 @@ dialog.modal::backdrop {
 }
 
 .elements-layer.interactive .page-el-text:hover {
-  border-color: rgba(194, 168, 120, 0.45);
+  border-color: rgba(41, 72, 184, 0.45);
 }
 
 .page-el-sticky {
   display: flex;
   flex-direction: column;
   border: 1px solid #E5C672;
-  border-radius: 8px;
+  border-radius: var(--radius-ui-micro);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
 }
 
@@ -1227,7 +1483,6 @@ dialog.modal::backdrop {
   width: 14px;
   height: 14px;
   background: linear-gradient(135deg, rgba(0, 0, 0, 0.08) 50%, transparent 50%);
-  border-radius: 0 0 7px 0;
   pointer-events: none;
 }
 
@@ -1245,8 +1500,8 @@ dialog.modal::backdrop {
   content: "";
   width: 28px;
   height: 3px;
-  border-radius: 999px;
-  background: rgba(28, 27, 25, 0.22);
+  border-radius: var(--radius-editorial);
+  background: rgba(10, 10, 10, 0.24);
   opacity: 0;
   transition: opacity 0.12s;
 }
@@ -1274,7 +1529,7 @@ dialog.modal::backdrop {
 }
 
 .el-textarea::placeholder {
-  color: rgba(28, 27, 25, 0.36);
+  color: rgba(10, 10, 10, 0.42);
 }
 
 .page-el-image {
@@ -1287,7 +1542,7 @@ dialog.modal::backdrop {
   height: 100%;
   object-fit: contain;
   display: block;
-  border-radius: 4px;
+  border-radius: var(--radius-editorial);
   pointer-events: none;
 }
 
@@ -1307,10 +1562,11 @@ dialog.modal::backdrop {
   height: 100%;
   display: grid;
   place-items: center;
-  border-radius: 999px;
+  border-radius: var(--radius-ui-micro);
   border: 1.5px solid;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: 0.08em;
   pointer-events: none;
 }
 
@@ -1318,11 +1574,11 @@ dialog.modal::backdrop {
   position: absolute;
   right: -7px;
   bottom: -7px;
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
-  border: 2px solid #FCFBF8;
-  background: var(--accent);
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-editorial);
+  border: 2px solid var(--brima-white);
+  background: var(--brima-cobalt);
   cursor: nwse-resize;
   padding: 0;
   z-index: 3;
@@ -1338,10 +1594,10 @@ dialog.modal::backdrop {
   align-items: center;
   gap: 5px;
   padding: 4px 7px;
-  border-radius: 10px;
-  background: rgba(28, 27, 25, 0.96);
-  border: 1px solid var(--gold);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.52);
+  border-radius: var(--radius-ui-micro);
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
   white-space: nowrap;
   z-index: 6;
 }
@@ -1349,23 +1605,24 @@ dialog.modal::backdrop {
 .el-dot {
   width: 18px;
   height: 18px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(252, 251, 248, 0.35);
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
   padding: 0;
   cursor: pointer;
+  forced-color-adjust: none;
 }
 
 .el-dot.active {
-  box-shadow: 0 0 0 2px #1C1B19, 0 0 0 3.5px var(--accent);
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--accent);
 }
 
 .el-tb-btn {
   min-width: 24px;
   height: 24px;
   padding: 0 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-ui-micro);
   border: 1px solid var(--border);
-  background: rgba(252, 251, 248, 0.08);
+  background: rgba(255, 255, 255, 0.06);
   color: var(--text);
   font-size: 0.72rem;
   font-weight: 600;
@@ -1380,13 +1637,13 @@ dialog.modal::backdrop {
 }
 
 .el-tb-bad {
-  color: #E59893;
+  color: var(--bad-text);
 }
 
 .el-tb-bad:hover {
   background: var(--bad);
   border-color: var(--bad);
-  color: #fff;
+  color: var(--brima-white);
 }
 
 /* ===== Menú de Stickers y Post-its ===== */
@@ -1399,11 +1656,11 @@ dialog.modal::backdrop {
   max-height: min(70vh, 420px);
   overflow-y: auto;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-editorial);
   background: var(--card);
   color: var(--text);
-  border: 1px solid var(--gold);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.72);
   z-index: 1500;
 }
 
@@ -1429,10 +1686,11 @@ dialog.modal::backdrop {
 .sticky-swatch {
   flex: 1;
   height: 30px;
-  border-radius: 8px;
+  border-radius: var(--radius-ui-micro);
   border: 1.5px solid;
   cursor: pointer;
   transition: transform 0.12s;
+  forced-color-adjust: none;
 }
 
 .sticky-swatch:hover {
@@ -1447,9 +1705,9 @@ dialog.modal::backdrop {
 
 .sticker-pick {
   height: 36px;
-  border-radius: 9px;
+  border-radius: var(--radius-ui-micro);
   border: 1px solid var(--border);
-  background: rgba(252, 251, 248, 0.04);
+  background: rgba(255, 255, 255, 0.04);
   font-size: 1.15rem;
   display: grid;
   place-items: center;
@@ -1460,8 +1718,8 @@ dialog.modal::backdrop {
 
 .sticker-pick:hover {
   background: var(--hover);
-  border-color: var(--gold);
-  transform: scale(1.08);
+  border-color: var(--border-strong);
+  transform: scale(1.06);
 }
 
 .badge-grid {
@@ -1472,17 +1730,18 @@ dialog.modal::backdrop {
 
 .badge-pick {
   padding: 6px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-ui-micro);
   border: 1.5px solid;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-family: var(--display);
+  font-size: var(--text-kicker);
+  font-weight: 600;
+  letter-spacing: 0.1em;
   cursor: pointer;
   transition: transform 0.1s;
 }
 
 .badge-pick:hover {
-  transform: scale(1.04);
+  transform: scale(1.03);
 }
 
 #scroll.pan-tool .stage,
@@ -1497,12 +1756,12 @@ dialog.modal::backdrop {
   margin: 0 auto;
   width: fit-content;
   padding: 12px 18px;
-  border-radius: 10px;
+  border-radius: var(--radius-editorial);
   background: var(--card);
-  border: 1px solid var(--gold);
+  border: 1px solid var(--accent);
   color: var(--text);
   font-size: 0.86rem;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
   z-index: 15;
 }
 
@@ -1512,11 +1771,13 @@ dialog.modal::backdrop {
   right: 18px;
   max-width: 380px;
   background: var(--card);
-  border: 1px solid var(--gold);
-  border-radius: 10px;
-  padding: 10px 15px;
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-editorial);
+  padding: 11px 16px;
   font-size: 0.83rem;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+  color: var(--text);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
   z-index: 9999;
 }
 
@@ -1532,7 +1793,7 @@ dialog.modal::backdrop {
   width: 24px;
   height: 24px;
   min-width: 24px;
-  border-radius: 7px;
+  border-radius: var(--radius-ui-micro);
   border: 1px solid transparent;
   background: transparent;
   color: var(--muted);
@@ -1546,8 +1807,8 @@ dialog.modal::backdrop {
 }
 
 .card-pin:hover {
-  color: var(--accent-h);
-  background: rgba(194, 168, 120, 0.12);
+  color: var(--ok-text);
+  background: var(--accent-soft);
 }
 
 .card-pin.active {
@@ -1555,14 +1816,14 @@ dialog.modal::backdrop {
 }
 
 .note-card.pinned {
-  border-color: rgba(194, 168, 120, 0.28);
+  border-top: 2px solid var(--accent);
 }
 
 .drop-overlay {
   position: fixed;
   inset: 0;
   z-index: 1200;
-  background: rgba(7, 8, 10, 0.82);
+  background: rgba(10, 10, 10, 0.86);
   backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
@@ -1575,25 +1836,30 @@ dialog.modal::backdrop {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 36px 48px;
-  border-radius: 18px;
+  gap: 10px;
+  padding: 40px 52px;
+  border-radius: var(--radius-editorial);
   border: 2px dashed var(--accent);
   background: var(--card);
   color: var(--text);
   text-align: center;
-  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.65);
 }
 
 .drop-overlay-box strong {
-  font-family: var(--serif);
-  font-size: 1.35rem;
-  color: var(--accent-h);
+  font-family: var(--display);
+  font-size: var(--text-h3);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ok-text);
 }
 
 .drop-overlay-box span {
-  font-size: 0.85rem;
-  color: var(--muted);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.98rem;
+  color: var(--brima-off-white);
 }
 
 /* ===== Color libre, deshabilitados, Lazo y Modo Enfoque ===== */
@@ -1607,7 +1873,7 @@ dialog.modal::backdrop {
   position: relative;
   display: inline-grid;
   place-items: center;
-  background: conic-gradient(#ef4444, #facc15, #22c55e, #3b82f6, #a855f7, #ef4444);
+  background: conic-gradient(#ef4444, #facc15, #00A859, #2948B8, #7c3aed, #ef4444);
   overflow: hidden;
 }
 
@@ -1634,11 +1900,10 @@ dialog.modal::backdrop {
   align-items: center;
   gap: 6px;
   padding: 5px 8px;
-  border-radius: 10px;
-  background: rgba(28, 27, 25, 0.96);
-  border: 1px solid var(--gold);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(10px);
+  border-radius: var(--radius-ui-micro);
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
   white-space: nowrap;
 }
 
@@ -1653,20 +1918,22 @@ dialog.modal::backdrop {
 .lasso-swatch {
   width: 18px;
   height: 18px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(252, 251, 248, 0.3);
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.32);
   cursor: pointer;
   padding: 0;
   transition: transform 0.1s;
+  forced-color-adjust: none;
 }
 
 .lasso-swatch:hover {
   transform: scale(1.18);
-  border-color: var(--accent-h);
+  border-color: var(--brima-white);
 }
 
 #editor-view.focus-mode .tabbar,
-#editor-view.focus-mode .topbar {
+#editor-view.focus-mode .topbar,
+#editor-view.focus-mode .editor-brima-bar {
   display: none;
 }
 
@@ -1676,19 +1943,19 @@ dialog.modal::backdrop {
   left: 18px;
   z-index: 40;
   padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--gold);
-  background: rgba(28, 27, 25, 0.92);
-  color: var(--accent-h);
+  border-radius: var(--radius-ui-micro);
+  border: 1px solid var(--accent-border);
+  background: var(--card);
+  color: var(--ok-text);
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
 }
 
 .focus-exit:hover {
   background: var(--hover);
+  border-color: var(--accent);
 }
 
 /* ===== Panel lateral de páginas ===== */
@@ -1698,12 +1965,12 @@ dialog.pages-drawer {
   height: 100%;
   max-height: none;
   margin: 0 0 0 auto;
-  padding: 18px;
+  padding: 20px;
   background: var(--card);
   color: var(--text);
   border: 0;
-  border-left: 1px solid var(--gold);
-  box-shadow: -18px 0 46px rgba(0, 0, 0, 0.65);
+  border-left: 1px solid var(--border-strong);
+  box-shadow: -18px 0 46px rgba(0, 0, 0, 0.7);
 }
 
 dialog.pages-drawer[open] {
@@ -1717,7 +1984,7 @@ dialog.pages-drawer:modal {
 }
 
 dialog.pages-drawer::backdrop {
-  background: rgba(7, 8, 10, 0.72);
+  background: rgba(10, 10, 10, 0.78);
   backdrop-filter: blur(5px);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -1754,7 +2021,7 @@ dialog.pages-drawer::backdrop {
   align-items: center;
   gap: 8px;
   padding: 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-editorial);
   border: 1px solid var(--border);
   background: var(--bg);
   cursor: pointer;
@@ -1763,7 +2030,7 @@ dialog.pages-drawer::backdrop {
 
 .page-thumb:hover {
   background: var(--hover);
-  border-color: var(--gold);
+  border-color: var(--border-strong);
   transform: translateY(-1px);
 }
 
@@ -1773,9 +2040,9 @@ dialog.pages-drawer::backdrop {
 }
 
 .page-thumb-canvas {
-  border-radius: 3px;
+  border-radius: var(--radius-editorial);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-  background: #FCFBF8;
+  background: var(--brima-off-white);
   display: block;
 }
 
@@ -1810,27 +2077,27 @@ dialog.pages-drawer::backdrop {
   position: fixed;
   inset: auto;
   margin: 0;
-  min-width: 176px;
+  min-width: 180px;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: var(--radius-editorial);
   background: var(--card);
   color: var(--text);
-  border: 1px solid var(--gold);
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72);
   z-index: 1500;
 }
 
 .pop-menu:popover-open {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 @supports not selector(:popover-open) {
   .pop-menu:not(.hidden) {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
   }
 }
 
@@ -1838,7 +2105,7 @@ dialog.pages-drawer::backdrop {
   width: 100%;
   padding: 8px 11px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-ui-micro);
   background: transparent;
   color: var(--text);
   font-size: 0.84rem;
@@ -1853,7 +2120,7 @@ dialog.pages-drawer::backdrop {
 }
 
 .menu-item-bad {
-  color: #E59893;
+  color: var(--bad-text);
 }
 
 .menu-item-bad:hover {
@@ -1868,11 +2135,11 @@ dialog.pages-drawer::backdrop {
   max-height: min(76vh, 520px);
   overflow-y: auto;
   padding: 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-editorial);
   background: var(--card);
   color: var(--text);
-  border: 1px solid var(--gold);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.72);
   z-index: 1500;
 }
 
@@ -1903,11 +2170,12 @@ dialog.pages-drawer::backdrop {
 }
 
 .editor-menu-label {
-  font-size: 0.69rem;
-  font-weight: 600;
+  font-family: var(--display);
+  font-size: var(--text-kicker);
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
+  letter-spacing: 0.14em;
+  color: var(--brima-emerald);
 }
 
 .editor-menu-row {
@@ -1925,7 +2193,7 @@ dialog.pages-drawer::backdrop {
   justify-content: space-between;
   gap: 10px;
   font-size: 0.82rem;
-  color: var(--text);
+  color: var(--text-body-color);
 }
 
 .editor-menu-field .tool-select {
@@ -1953,10 +2221,10 @@ dialog.pages-drawer::backdrop {
   top: 0;
   left: 0;
   pointer-events: auto;
-  border-radius: 7px;
-  background: rgba(24, 23, 21, 0.88);
+  border-radius: var(--radius-editorial);
+  background: rgba(10, 10, 10, 0.9);
   border: 1.5px solid var(--accent);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.52), inset 0 0 0 1px rgba(252, 251, 248, 0.06);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   backdrop-filter: blur(8px);
   touch-action: none;
   user-select: none;
@@ -1979,10 +2247,10 @@ dialog.pages-drawer::backdrop {
   transform: translateY(-50%);
   width: 26px;
   height: 26px;
-  border-radius: 999px;
-  border: 1px solid var(--gold);
-  background: rgba(194, 168, 120, 0.2);
-  color: var(--accent-h);
+  border-radius: var(--radius-ui-micro);
+  border: 1px solid var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--ok-text);
   font-size: 0.84rem;
   display: grid;
   place-items: center;
@@ -2012,17 +2280,19 @@ dialog.pages-drawer::backdrop {
   align-items: center;
   gap: 4px;
   padding: 2px 6px;
-  border-radius: 999px;
-  background: rgba(7, 8, 10, 0.72);
+  border-radius: var(--radius-ui-micro);
+  background: rgba(10, 10, 10, 0.86);
   border: 1px solid var(--border);
 }
 
 .ruler-angle {
   border: 0;
   background: transparent;
-  color: var(--accent-h);
-  font-size: 0.76rem;
-  font-weight: 700;
+  color: var(--ok-text);
+  font-family: var(--display);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   padding: 2px 6px;
   cursor: pointer;
   min-width: 36px;
@@ -2031,8 +2301,8 @@ dialog.pages-drawer::backdrop {
 
 .ruler-mini-btn {
   border: 0;
-  border-radius: 6px;
-  background: rgba(252, 251, 248, 0.08);
+  border-radius: var(--radius-ui-micro);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text);
   font-size: 0.68rem;
   font-weight: 600;
@@ -2041,12 +2311,12 @@ dialog.pages-drawer::backdrop {
 }
 
 .ruler-mini-btn:hover {
-  background: rgba(194, 168, 120, 0.25);
-  color: var(--accent-h);
+  background: var(--accent-soft);
+  color: var(--ok-text);
 }
 
 .ruler-close-btn {
-  color: #E59893;
+  color: var(--bad-text);
 }
 
 .menu-item-sep {
@@ -2063,14 +2333,30 @@ dialog.pages-drawer::backdrop {
 }
 
 .menu-item-active {
-  color: var(--accent-h);
+  color: var(--ok-text);
 }
 
-/* ===== Responsive ===== */
+/* ===== Responsive (Retículas Anexo Técnico v1.1: Desktop 64px / Tablet 32px / Mobile 20px) ===== */
 
 @media (max-width: 900px) {
   .hide-sm {
     display: none;
+  }
+
+  .home-header-inner {
+    padding: 14px 32px;
+  }
+
+  .home-container {
+    padding: 24px 32px 40px;
+  }
+
+  .home-footer-inner {
+    padding: 20px 32px;
+  }
+
+  .grid {
+    gap: 20px;
   }
 
   .topbar {
@@ -2093,16 +2379,24 @@ dialog.pages-drawer::backdrop {
     display: none;
   }
 
-  .home-header {
-    padding: 12px 14px;
+  .home-header-inner {
+    padding: 12px var(--grid-margin-mobile);
   }
 
   .brand-sub {
     display: none;
   }
 
-  .home-body {
-    padding: 14px 12px 36px;
+  .brand-editorial {
+    font-size: 0.92rem;
+  }
+
+  .home-container {
+    padding: 18px var(--grid-margin-mobile) 36px;
+  }
+
+  .home-footer-inner {
+    padding: 18px var(--grid-margin-mobile);
   }
 
   .bulk-bar {
@@ -2112,6 +2406,7 @@ dialog.pages-drawer::backdrop {
 
   .grid {
     grid-template-columns: 1fr;
+    gap: 16px;
   }
 
   .tabbar {
@@ -2126,7 +2421,7 @@ dialog.pages-drawer::backdrop {
   }
 
   .topbar {
-    height: 38px;
+    height: 40px;
   }
 
   .gn-icon-btn {
@@ -2170,6 +2465,24 @@ dialog.pages-drawer::backdrop {
 
   #scroll {
     padding: 8px 4px 40px;
+  }
+}
+
+/* ===== Accesibilidad: Forced Colors Mode y Reduced Motion ===== */
+
+@media (forced-colors: active) {
+  .brima-bar,
+  .brima-lockup-bar {
+    background: Highlight;
+    border-bottom: 2px solid Highlight;
+  }
+
+  .btn-primary,
+  .folder-chip.active,
+  .gn-icon-btn.active,
+  .dock-btn.active,
+  .note-card.selected {
+    border: 2px solid Highlight;
   }
 }
 

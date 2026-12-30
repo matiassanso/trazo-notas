@@ -48,14 +48,14 @@ export function invalidateStrokeBounds(stroke) {
 /* ===== Papel de fondo ===== */
 
 export function drawPaper(ctx, width, height, template) {
-  ctx.fillStyle = '#FCFBF8';
+  ctx.fillStyle = '#F5F5F5';
   ctx.fillRect(0, 0, width, height);
   if (!template || template === 'plain') return;
 
   const step = Math.max(18, width * 0.038);
   ctx.save();
-  ctx.strokeStyle = 'rgba(28,27,25,.11)';
-  ctx.fillStyle = 'rgba(28,27,25,.22)';
+  ctx.strokeStyle = 'rgba(10,10,10,.11)';
+  ctx.fillStyle = 'rgba(10,10,10,.22)';
   ctx.lineWidth = 1;
 
   const drawLine = (x1, y1, x2, y2) => {

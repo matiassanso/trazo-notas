@@ -1,0 +1,57 @@
+/* ==========================================================================
+   BRIMA studio (@brimastudio1) — Anexo Técnico / Brand Design Tokens v1.1
+   ========================================================================== */
+
+:root {
+  /* Core Brand Palette */
+  --brima-black: #0A0A0A;
+  --brima-white: #FFFFFF;
+  --brima-off-white: #F5F5F5;
+  --brima-emerald: #00A859;
+  --brima-cobalt: #2948B8;
+
+  /* Functional Neutrals */
+  --brima-surface-dark: #141414;
+  --brima-border-dark: #242424;
+  --brima-muted: #737373;
+  --brima-border-light: #E5E5E5;
+
+  /* Signature Gradient */
+  --brima-gradient: linear-gradient(90deg, #00A859 0%, #2948B8 100%);
+  --brima-bar-height-sm: 2px;
+  --brima-bar-height-md: 4px;
+  --brima-bar-height-lg: 6px;
+
+  /* Typography */
+  --font-display: 'Oswald', 'Arial Narrow', sans-serif;
+  --font-editorial: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Fluid Type Scale */
+  --text-display-xl: clamp(2.75rem, 6vw, 4.5rem);
+  --text-h1: clamp(2.25rem, 4.5vw, 3.5rem);
+  --text-h2: clamp(1.75rem, 3vw, 2.25rem);
+  --text-h3: clamp(1.25rem, 2vw, 1.5rem);
+  --text-editorial-lg: clamp(1.5rem, 2.8vw, 2rem);
+  --text-editorial-sm: clamp(1.125rem, 1.8vw, 1.375rem);
+  --text-body-lg: clamp(1rem, 1.2vw, 1.125rem);
+  --text-body: 0.9375rem;
+  --text-caption: 0.8125rem;
+  --text-kicker: 0.6875rem;
+
+  /* Grid & Geometry (8px Base) */
+  --grid-max-width: 1312px;
+  --grid-gutter: 24px;
+  --grid-margin-desktop: 64px;
+  --grid-margin-mobile: 20px;
+  --space-unit: 8px;
+  --radius-editorial: 0px;
+  --radius-ui-micro: 2px;
+}
+
+[data-theme="light"] {
+  --bg-primary: var(--brima-off-white);
+  --bg-elevated: var(--brima-white);
+  --text-primary: var(--brima-black);
+  --border-subtle: var(--brima-border-light);
+}

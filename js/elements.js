@@ -13,7 +13,7 @@ export const STICKY_THEMES = [
   { id: 'lavender', name: 'Lavanda', bg: '#EDE9FE', border: '#B9A7EE', text: '#241B38' },
 ];
 
-export const TEXT_COLORS = ['#1C1B19', '#dc2626', '#2563eb', '#16a34a', '#7c3aed', '#b45309'];
+export const TEXT_COLORS = ['#0A0A0A', '#dc2626', '#2948B8', '#00A859', '#7c3aed', '#b45309'];
 export const TEXT_SIZES = [
   { label: 'S', value: 0.022 },
   { label: 'M', value: 0.03 },
@@ -161,7 +161,7 @@ export function addTextBoxAt(pageIdx, normX, normY) {
   const h = 0.085;
   const x = Math.min(1 - w - 0.02, Math.max(0.02, normX - 0.02));
   const y = Math.min(1 - h - 0.02, Math.max(0.02, normY - 0.02));
-  const color = state.color && state.color !== '#facc15' ? state.color : '#1C1B19';
+  const color = state.color && state.color !== '#facc15' ? state.color : '#0A0A0A';
 
   return addElementToPage(
     pageIdx,
@@ -449,7 +449,7 @@ export function renderPageElements(view, pageData) {
       textarea.className = 'el-textarea';
       textarea.value = item.text || '';
       textarea.placeholder = item.type === 'sticky' ? 'Escribí tu nota…' : 'Escribí acá…';
-      textarea.style.color = item.color || '#1C1B19';
+      textarea.style.color = item.color || '#0A0A0A';
       textarea.style.fontSize = `${Math.max(11, Math.round((item.fontSize || 0.028) * view.w))}px`;
       textarea.setAttribute('aria-label', item.type === 'sticky' ? 'Texto del post-it' : 'Cuadro de texto');
 
@@ -739,14 +739,14 @@ export async function drawElementsToCanvas(ctx, elements, width, height) {
       const fontSize = Math.max(10, (item.fontSize || 0.025) * width);
       const pad = Math.max(8, width * 0.014);
       ctx.fillStyle = item.color || '#2B2518';
-      ctx.font = `500 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+      ctx.font = `500 ${fontSize}px "Inter", sans-serif`;
       ctx.textBaseline = 'top';
       drawWrappedText(ctx, item.text, x + pad, y + pad, w - pad * 2, h - pad * 2, fontSize * 1.35);
     } else if (item.type === 'text') {
       const fontSize = Math.max(11, (item.fontSize || 0.03) * width);
       const pad = Math.max(4, width * 0.008);
-      ctx.fillStyle = item.color || '#1C1B19';
-      ctx.font = `500 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+      ctx.fillStyle = item.color || '#0A0A0A';
+      ctx.font = `500 ${fontSize}px "Inter", sans-serif`;
       ctx.textBaseline = 'top';
       drawWrappedText(ctx, item.text, x + pad, y + pad, w - pad * 2, h - pad * 2, fontSize * 1.32);
     } else if (item.type === 'sticker') {
@@ -754,13 +754,13 @@ export async function drawElementsToCanvas(ctx, elements, width, height) {
         ctx.fillStyle = item.bg || '#FEF3C7';
         ctx.strokeStyle = item.border || '#FCD34D';
         ctx.lineWidth = Math.max(1.5, width * 0.0025);
-        drawRoundRect(ctx, x, y, w, h, h * 0.45);
+        drawRoundRect(ctx, x, y, w, h, Math.max(2, width * 0.003));
         ctx.fill();
         ctx.stroke();
 
         const fontSize = Math.max(9, h * 0.36);
         ctx.fillStyle = item.fg || '#92400E';
-        ctx.font = `700 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+        ctx.font = `600 ${fontSize}px "Oswald", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(item.value, x + w * 0.5, y + h * 0.52);

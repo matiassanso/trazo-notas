@@ -4,9 +4,9 @@ const PREFS_KEY = 'trazo_prefs_v1';
 
 const DEFAULT_PREFS = {
   tool: 'pan',
-  penColor: '#1C1B19',
+  penColor: '#0A0A0A',
   penWidth: 0.55,
-  pen2Color: '#2563eb',
+  pen2Color: '#2948B8',
   pen2Width: 0.55,
   hlColor: '#facc15',
   hlWidth: 1,

@@ -60,9 +60,9 @@ function drawTicks() {
   const totalMm = Math.floor((w - 28) / pxPerMm);
   const startX = (w - totalMm * pxPerMm) * 0.5;
 
-  ctx.strokeStyle = 'rgba(212, 190, 148, 0.58)';
-  ctx.fillStyle = 'rgba(252, 251, 248, 0.55)';
-  ctx.font = '600 9px "Plus Jakarta Sans", sans-serif';
+  ctx.strokeStyle = 'rgba(0, 168, 89, 0.72)';
+  ctx.fillStyle = 'rgba(245, 245, 245, 0.72)';
+  ctx.font = '600 9px "Inter", sans-serif';
   ctx.textAlign = 'center';
 
   for (let mm = 0; mm <= totalMm; mm++) {

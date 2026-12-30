@@ -3,7 +3,7 @@ import { convertStrokesToText } from './handwriting.js';
 import { pushAction } from './history.js';
 import { getNote, state } from './state.js';
 
-const LASSO_SWATCHES = ['#1C1B19', '#2563eb', '#dc2626', '#16a34a', '#7c3aed', '#facc15'];
+const LASSO_SWATCHES = ['#0A0A0A', '#2948B8', '#dc2626', '#00A859', '#7c3aed', '#facc15'];
 
 let selection = null; // { view, pageIndex, strokes: [], bounds: { x0, y0, x1, y1 } }
 let actionBar = null;
@@ -91,9 +91,9 @@ export function drawLassoPolygon(view, polygon) {
     ctx.lineTo(polygon[i].x * w, polygon[i].y * h);
   }
   ctx.closePath();
-  ctx.fillStyle = 'rgba(194, 168, 120, 0.14)';
+  ctx.fillStyle = 'rgba(41, 72, 184, 0.12)';
   ctx.fill();
-  ctx.strokeStyle = '#C2A878';
+  ctx.strokeStyle = '#2948B8';
   ctx.lineWidth = 1.6;
   ctx.setLineDash([6, 4]);
   ctx.stroke();
@@ -113,16 +113,16 @@ function drawSelectionOverlay() {
   const rw = Math.max(16, (bounds.x1 - bounds.x0) * w);
   const rh = Math.max(16, (bounds.y1 - bounds.y0) * h);
 
-  ctx.fillStyle = 'rgba(194, 168, 120, 0.08)';
+  ctx.fillStyle = 'rgba(41, 72, 184, 0.08)';
   ctx.fillRect(rx, ry, rw, rh);
-  ctx.strokeStyle = '#C2A878';
+  ctx.strokeStyle = '#2948B8';
   ctx.lineWidth = 1.6;
   ctx.setLineDash([6, 4]);
   ctx.strokeRect(rx, ry, rw, rh);
 
   // Esquinas de agarre visuales
   ctx.setLineDash([]);
-  ctx.fillStyle = '#C2A878';
+  ctx.fillStyle = '#2948B8';
   const corners = [
     [rx, ry],
     [rx + rw, ry],

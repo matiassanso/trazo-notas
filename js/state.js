@@ -8,7 +8,7 @@ export const state = {
   currentNoteId: null,
   page: 0,
   tool: 'pan',
-  color: '#1C1B19',
+  color: '#0A0A0A',
   widthScale: 0.55,
   zoom: 1,
   palmOnly: false,
